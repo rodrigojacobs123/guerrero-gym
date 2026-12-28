@@ -1,7 +1,7 @@
+import type { Zona } from '../reglas/tipos'
+
 /** Coordenadas de 0 a 1 sobre la ilustración. */
 export type Punto = [number, number]
-
-export type Zona = 'pecho' | 'espalda' | 'hombros' | 'biceps' | 'triceps' | 'antebrazo' | 'trapecio'
 
 /** Nivel de 0 a 5 por zona. Una zona ausente vale 0. */
 export type Niveles = Partial<Record<Zona, number>>

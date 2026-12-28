@@ -3,7 +3,8 @@ import { Application, Assets, Buffer, BufferUsage, Container, Mesh, MeshGeometry
 import { ALTO, ANCHO, crearAura, crearFondo, crearParticulas, crearRayos, type Aura, type Efecto } from './efectos'
 import { calcularMezcla, crearRejilla, uvMusculoso } from './malla'
 import { CUERPO, PELO } from './shaders'
-import type { DatosZonas, Niveles, Rejilla, Zona } from './tipos'
+import type { Zona } from '../reglas/tipos'
+import type { DatosZonas, Niveles, Rejilla } from './tipos'
 
 const CAPAS = ['delgado', 'musculoso', 'pelo', 'ojos', 'silueta'] as const
 type Capa = (typeof CAPAS)[number]
@@ -18,13 +19,25 @@ export class ArteFaltante extends Error {
   }
 }
 
-async function cargarArte(ruta: string) {
-  const respuesta = await fetch(`${ruta}/zonas.json`)
-  if (!respuesta.ok) throw new ArteFaltante('zonas.json')
+export class SinGrafica extends Error {
+  constructor() {
+    super('Este teléfono no pudo dibujar a tu guerrero.')
+  }
+}
+
+/** Da la dirección de cada archivo del arte; puede ser un blob: guardado en el teléfono. */
+export type FuenteDeArte = (archivo: string) => string | Promise<string>
+
+async function cargarArte(fuente: FuenteDeArte) {
+  const respuesta = await fetch(await fuente('zonas.json')).catch(() => null)
+  if (!respuesta?.ok) throw new ArteFaltante('zonas.json')
   const datos = (await respuesta.json()) as DatosZonas
   const pares = await Promise.all(
     CAPAS.map(async (capa) => {
-      const textura = await Assets.load<Texture>(`${ruta}/${capa}.png`).catch(() => null)
+      const textura = await Promise.resolve(fuente(`${capa}.png`))
+        // Una dirección blob: no trae extensión; sin parser, Pixi no sabe que es una imagen.
+        .then((src) => Assets.load<Texture>({ src, parser: 'texture' }))
+        .catch(() => null)
       if (!textura) throw new ArteFaltante(`${capa}.png`)
       return [capa, textura] as const
     }),
@@ -61,8 +74,8 @@ export class Guerrero {
     this.rejilla = crearRejilla(datos.campo.cols, datos.campo.filas)
   }
 
-  static async crear(contenedor: HTMLElement, rutaArte: string): Promise<Guerrero> {
-    const { datos, texturas } = await cargarArte(rutaArte)
+  static async crear(contenedor: HTMLElement, fuente: FuenteDeArte): Promise<Guerrero> {
+    const { datos, texturas } = await cargarArte(fuente)
     const guerrero = new Guerrero(datos)
     await guerrero.iniciar(contenedor, texturas)
     return guerrero
@@ -70,15 +83,19 @@ export class Guerrero {
 
   private async iniciar(contenedor: HTMLElement, texturas: Record<Capa, Texture>) {
     await this.app.init({
-      preference: 'webgl',
+      // En lista, para que no intente otro motor: el de respaldo no sabe dibujar mallas.
+      preference: ['webgl'],
       resizeTo: contenedor,
       backgroundAlpha: 0,
       antialias: true,
       autoDensity: true,
       resolution: Math.min(2, window.devicePixelRatio || 1),
+    }).catch(() => {
+      throw new SinGrafica()
     })
     this.app.canvas.setAttribute('role', 'img')
     this.app.canvas.setAttribute('aria-label', 'Tu guerrero')
+    this.app.canvas.addEventListener('webglcontextrestored', () => this.redibujar())
     contenedor.appendChild(this.app.canvas)
 
     this.crearCuerpo(texturas)
@@ -214,7 +231,8 @@ export class Guerrero {
       (Object.entries(niveles) as [Zona, number][]).map(([zona, n]) => [zona, Number.isFinite(n) ? n : 0]),
     )
     for (const zona of Object.keys(destino)) this.niveles[zona] ??= 0
-    gsap.killTweensOf(this.niveles)
+    // Solo se detienen las zonas indicadas; las demás terminan su propia transición.
+    gsap.killTweensOf(this.niveles, Object.keys(destino).join(','))
     if (segundos <= 0) {
       Object.assign(this.niveles, destino)
       this.aplicarNiveles()

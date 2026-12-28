@@ -40,3 +40,63 @@ test('si falta una capa, dice cuál', async ({ page }) => {
   await page.goto('/?forma=prueba')
   await expect(page.getByRole('alert')).toContainText('Falta la imagen musculoso.png')
 })
+
+test('subir una zona a media transición no detiene a las otras', async ({ page }) => {
+  await abrir(page)
+  await page.evaluate(() => window.guerrero!.fijarNiveles({ hombros: 5 }, 1))
+  await page.waitForTimeout(300)
+  await page.evaluate(() => window.guerrero!.fijarNiveles({ espalda: 3 }, 0.4))
+  await expect.poll(() => page.evaluate(() => window.guerrero!.nivelesActuales())).toEqual({ hombros: 5, espalda: 3 })
+})
+
+test('si el teléfono no puede dibujar, lo dice', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const Lienzo of [HTMLCanvasElement, OffscreenCanvas]) {
+      const original = Lienzo.prototype.getContext as (tipo: string, ...resto: unknown[]) => unknown
+      Lienzo.prototype.getContext = function (this: unknown, tipo: string, ...resto: unknown[]) {
+        return tipo.startsWith('webgl') ? null : original.call(this, tipo, ...resto)
+      } as never
+    }
+  })
+  await page.goto('/?forma=prueba')
+  await expect(page.getByRole('alert')).toHaveText('Este teléfono no pudo dibujar a tu guerrero.')
+})
+
+test('en pausa vuelve a verse al recuperar la gráfica', async ({ page }) => {
+  await abrir(page)
+  await congelar(page)
+  const antes = await foto(page)
+  await page.evaluate(async () => {
+    const lienzo = document.querySelector('canvas')!
+    const grafica = lienzo.getContext('webgl2')!.getExtension('WEBGL_lose_context')!
+    const espera = (evento: string) => new Promise((listo) => lienzo.addEventListener(evento, listo, { once: true }))
+    const perdida = espera('webglcontextlost')
+    grafica.loseContext()
+    await perdida
+    await new Promise((listo) => setTimeout(listo, 100))
+    const vuelta = espera('webglcontextrestored')
+    grafica.restoreContext()
+    await vuelta
+  })
+  await page.waitForTimeout(300)
+  expect(await cambios(page, antes, await foto(page), [0.2, 0.02, 0.8, 0.98])).toBeLessThan(0.01)
+})
+
+test('se dibuja con imágenes guardadas en el teléfono', async ({ page }) => {
+  await abrir(page)
+  const niveles = await page.evaluate(async () => {
+    const modulo = '/src/guerrero/Guerrero.ts'
+    const { Guerrero } = await import(/* @vite-ignore */ modulo)
+    const caja = document.createElement('div')
+    caja.style.cssText = 'width:300px;height:400px'
+    document.body.append(caja)
+    const guardada = async (archivo: string) =>
+      URL.createObjectURL(await (await fetch(`/arte-privado/prueba/${archivo}`)).blob())
+    const otro = await Guerrero.crear(caja, guardada)
+    otro.fijarNiveles({ hombros: 2 }, 0)
+    const leidos = otro.nivelesActuales()
+    otro.destruir()
+    return leidos
+  })
+  expect(niveles).toEqual({ hombros: 2 })
+})

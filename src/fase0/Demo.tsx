@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Guerrero } from '../guerrero/Guerrero'
+import { ArteFaltante, Guerrero } from '../guerrero/Guerrero'
 import './demo.css'
 
 const SEGUNDOS_CRECER = 6
@@ -51,14 +51,15 @@ export function Demo() {
 
   useEffect(() => {
     let vigente = true
-    const creacion = Guerrero.crear(escenario.current!, `/arte-privado/${forma}`)
+    const creacion = Guerrero.crear(escenario.current!, (archivo) => `/arte-privado/${forma}/${archivo}`)
     creacion.then(
       (nuevo) => {
         if (!vigente) return
         setGuerrero(nuevo)
         if (import.meta.env.DEV) window.guerrero = nuevo
       },
-      (e: Error) => vigente && setError(e.message),
+      (e: Error) => vigente && setError(e instanceof ArteFaltante
+        ? `${e.message}. Vuelve a preparar el arte de esta forma y recarga la página.` : e.message),
     )
     return () => {
       vigente = false
@@ -116,7 +117,7 @@ export function Demo() {
       {guerrero && <p className="fps">{fps} fps</p>}
       {error && (
         <p className="error" role="alert">
-          {error}. Vuelve a preparar el arte de esta forma y recarga la página.
+          {error}
         </p>
       )}
 

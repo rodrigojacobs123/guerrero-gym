@@ -1,4 +1,5 @@
-import type { Campo, DatosZonas, Mezcla, Niveles, Punto, Rejilla, Zona } from './tipos'
+import type { Zona } from '../reglas/tipos'
+import type { Campo, DatosZonas, Mezcla, Niveles, Punto, Rejilla } from './tipos'
 
 const NIVEL_MAXIMO = 5
 /** Ancho del borde donde una zona se desvanece. Más angosto, la malla se dobla sobre sí misma. */
