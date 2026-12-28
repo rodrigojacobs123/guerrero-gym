@@ -88,7 +88,10 @@ test('dos toques seguidos lo dejan como estaba', async ({ page }) => {
   await abrirApp(page)
   await verEspalda(page).click()
   await verFrente(page).click()
-  await page.waitForTimeout(1800)
+  // Las dos vueltas van en fila: primero llega a la espalda y luego regresa.
+  await page.waitForFunction(() => window.guerrero!.vistaActual() === 'espalda')
+  await page.waitForFunction(() => window.guerrero!.vistaActual() === 'frente')
+  await page.waitForTimeout(700)
   expect(await vista(page)).toBe('frente')
   await expect(verEspalda(page)).toBeVisible()
 })
