@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { marcar } from '../src/datos/acciones.ts'
 import { VACIO, type Guardado } from '../src/datos/tipos.ts'
 
@@ -11,8 +11,20 @@ export const conDias = (...fechas: string[]): Guardado =>
 
 type Opciones = { ahora?: Date; datos?: Guardado; arte?: boolean; arteReal?: boolean }
 
+/**
+ * Con la Mac bloqueada, WebKit no entrega toques a ninguna página. Con PANTALLA_BLOQUEADA=1 se simulan por código:
+ * prueba la lógica en Safari, pero no que algo tape el botón. Antes de entregar hay que repetir sin esta variable.
+ */
+function simularToques(page: Page) {
+  if (!process.env.PANTALLA_BLOQUEADA || page.context().browser()?.browserType().name() !== 'webkit') return
+  Object.getPrototypeOf(page.locator('body')).click = function (this: Locator) {
+    return this.dispatchEvent('click')
+  }
+}
+
 /** Abre la app con reloj controlado, datos inventados y el arte de prueba, nunca el real. */
 export async function abrirApp(page: Page, { ahora = enMexico('2027-01-04'), datos, arte = true, arteReal = false }: Opciones = {}) {
+  simularToques(page)
   const errores: string[] = []
   page.on('console', (m) => m.type() === 'error' && errores.push(m.text()))
   page.on('pageerror', (e) => errores.push(String(e)))

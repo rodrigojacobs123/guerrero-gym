@@ -1,0 +1,43 @@
+.previos-semana > p {
+  margin: 14px 0 4px;
+  color: var(--bruma);
+  font-size: 16px;
+}
+
+.previos-semana > div {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  padding: 0 5px;
+}
+
+.previos-semana button {
+  min-height: 54px;
+  padding: 0;
+  border: 0;
+  transform: skewX(-12deg);
+  background: var(--acero);
+  color: var(--hueso);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.previos-semana button span {
+  display: block;
+  transform: skewX(12deg);
+}
+
+.previos-semana button[aria-pressed='true'] {
+  background: var(--oro);
+  color: #1a1203;
+}
+
+.previos-semana button:disabled {
+  opacity: 0.45;
+}
+
+.previos .principal {
+  margin-top: 22px;
+}

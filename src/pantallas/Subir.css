@@ -1,0 +1,129 @@
+.subir .pasos {
+  margin: 16px 0 24px;
+  padding-left: 22px;
+}
+
+.subir .pasos li {
+  padding: 4px 0 4px 4px;
+}
+
+.subir .nota {
+  margin: 0 0 20px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--rayo);
+  background: #101a36;
+}
+
+.subir .elegir {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.subir .elegir[data-ocupado] {
+  opacity: 0.6;
+}
+
+.subir .elegir input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.subir .elegir:focus-within {
+  outline: 3px solid var(--hueso);
+  outline-offset: 2px;
+}
+
+.subir .previos {
+  margin-bottom: 32px;
+}
+
+.subir .errores {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border-left: 3px solid var(--oro);
+  background: #101a36;
+  list-style: none;
+}
+
+.subir .errores li + li {
+  margin-top: 10px;
+}
+
+.subir fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 10px;
+  margin: 10px 0 18px;
+  padding: 0;
+  border: 0;
+}
+
+.subir legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.subir fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+
+.subir input[type='radio'] {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--oro);
+}
+
+.elegir-zona {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0;
+}
+
+.elegir-zona select {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1.5px solid #3a4a7d;
+  border-radius: 6px;
+  background: var(--noche);
+  color: var(--hueso);
+  font: inherit;
+  font-size: 18px;
+}
+
+.subir .acciones {
+  display: grid;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.subir .logro {
+  margin: 10px 0;
+  color: var(--oro);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.subir .record h3 {
+  margin: 16px 0 2px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.subir .record ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subir .secundario {
+  margin-top: 8px;
+}

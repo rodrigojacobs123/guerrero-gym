@@ -3,6 +3,7 @@ import { BarraInferior, type Pestana } from '../componentes/BarraInferior'
 import { Calendario } from '../pantallas/Calendario'
 import { Inicio } from '../pantallas/Inicio'
 import '../pantallas/Pantalla.css'
+import { Subir } from '../pantallas/Subir'
 import './App.css'
 import { ContextoGuerrero, iniciarGuerrero } from './usarGuerrero'
 
@@ -20,6 +21,7 @@ export function App() {
         <div className="escritorio">
           <Inicio activa={pantalla === 'inicio'} irA={setPantalla} />
           {pantalla === 'calendario' && <Calendario />}
+          {pantalla === 'subir' && <Subir />}
         </div>
         <BarraInferior actual={pantalla === 'ajustes' ? null : pantalla} alCambiar={setPantalla} />
       </main>

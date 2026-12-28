@@ -1,0 +1,180 @@
+import { useMemo, useState } from 'react'
+import { describirRecord, diaYMes, fechaLarga, FORMAS, NOMBRE_ZONA, plural } from '../app/textos'
+import { usarGuerrero } from '../app/usarGuerrero'
+import { DiasPrevios } from '../componentes/DiasPrevios'
+import { ElegirZona } from '../componentes/ElegirZona'
+import { aplicarCarga, prepararCarga } from '../datos/carga'
+import type { Decision } from '../excel/fusionar'
+import type { Carga } from '../excel/leer'
+import { compararEstados, type Cambios, type Estado } from '../reglas/estado'
+import type { Fecha, Zona } from '../reglas/tipos'
+import './Subir.css'
+
+type Paso =
+  | { en: 'elegir' }
+  | { en: 'leyendo' }
+  | { en: 'revisar'; cargas: Carga[]; errores: { nombre: string; mensaje: string }[] }
+  | { en: 'resumen'; antes: Estado }
+
+export function Subir() {
+  const { guardado, estado, sincro } = usarGuerrero()
+  const [paso, setPaso] = useState<Paso>({ en: 'elegir' })
+  const [confirmados, setConfirmados] = useState(false)
+  const ultimo = guardado.historial.exports.at(-1)?.exportado.slice(0, 10)
+  const faltanPrevios = ultimo !== undefined && !guardado.cargaInicial
+
+  const leer = async (archivos: File[]) => {
+    if (!archivos.length) return
+    setPaso({ en: 'leyendo' })
+    const cargas: Carga[] = []
+    const errores: { nombre: string; mensaje: string }[] = []
+    try {
+      const { ErrorDeExcel, leerExcel } = await import('../excel/leer')
+      for (const archivo of archivos) {
+        try {
+          cargas.push(await leerExcel(archivo, archivo.name))
+        } catch (e) {
+          errores.push({ nombre: archivo.name, mensaje: e instanceof ErrorDeExcel ? e.message : 'No pude leer este archivo. Exporta de nuevo desde MacroFactor.' })
+        }
+      }
+    } catch {
+      errores.push({ nombre: 'Lector de Excel', mensaje: 'No pude abrirlo. Cierra la app y vuelve a intentarlo.' })
+    }
+    setPaso({ en: 'revisar', cargas, errores })
+  }
+
+  if (paso.en === 'revisar') return <Revisar {...paso} alCancelar={() => setPaso({ en: 'elegir' })} alGuardar={() => setPaso({ en: 'resumen', antes: estado })} />
+
+  return (
+    <section className="pantalla subir">
+      {paso.en === 'resumen' ? <Resumen cambios={compararEstados(paso.antes, estado)} /> : <h1>Subir Excel</h1>}
+      {confirmados && <p role="status">Días confirmados. Ya cuentan en tu calendario.</p>}
+      {faltanPrevios && <DiasPrevios alConfirmar={() => setConfirmados(true)} />}
+
+      {paso.en === 'resumen' ? (
+        <button type="button" className="secundario" onClick={() => setPaso({ en: 'elegir' })}>Subir otro</button>
+      ) : (
+        <>
+          {!faltanPrevios && (
+            <ol className="pasos">
+              <li>En MacroFactor, exporta tus entrenamientos y guarda el archivo en Archivos.</li>
+              <li>Elígelo aquí. Puedes elegir varios a la vez.</li>
+            </ol>
+          )}
+          {sincro.fase === 'sin token' && !Object.keys(guardado.zonas).length && (
+            <p className="nota">Conecta primero tu repositorio en Ajustes: ahí están las zonas de tus ejercicios.</p>
+          )}
+          <label className="principal elegir" data-ocupado={paso.en === 'leyendo' || undefined}>
+            {paso.en === 'leyendo' ? 'Leyendo…' : 'Elegir archivos'}
+            <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple
+              disabled={paso.en === 'leyendo'} onChange={(e) => void leer([...e.target.files ?? []])} />
+          </label>
+          {ultimo && <p className="tenue">Tu último Excel es del {diaYMes(ultimo)}.</p>}
+        </>
+      )}
+    </section>
+  )
+}
+
+type PropsRevisar = {
+  cargas: Carga[]
+  errores: { nombre: string; mensaje: string }[]
+  alCancelar: () => void
+  alGuardar: () => void
+}
+
+function Revisar({ cargas, errores, alCancelar, alGuardar }: PropsRevisar) {
+  const { guardado, aplicar } = usarGuerrero()
+  const [zonas, setZonas] = useState<Record<string, Zona | null>>({})
+  const [decisiones, setDecisiones] = useState<Record<Fecha, Decision['accion']>>({})
+  const [guardando, setGuardando] = useState(false)
+  const { nuevos, cambiados, ausentes, sinZona } = useMemo(() => prepararCarga(guardado, cargas), [guardado, cargas])
+  const nada = !nuevos.length && !cambiados.length && !ausentes.length && !sinZona.length
+  const faltan = sinZona.filter((e) => zonas[e] === undefined).length + ausentes.filter((f) => !decisiones[f]).length
+
+  const guardar = async () => {
+    setGuardando(true)
+    const ahora = new Date()
+    alGuardar() // antes de aplicar: el resumen compara contra el estado que había
+    await aplicar((g) => aplicarCarga(g, cargas, zonas, decisiones, ahora))
+  }
+
+  return (
+    <section className="pantalla subir">
+      <h1>Revisa antes de guardar</h1>
+      {errores.length > 0 && (
+        <ul className="errores" role="alert">
+          {errores.map(({ nombre, mensaje }) => <li key={nombre}><strong>{nombre}</strong><br />{mensaje}</li>)}
+        </ul>
+      )}
+
+      {cargas.length > 0 && nada && <p>Ya tenías todo lo que trae {cargas.length === 1 ? 'este archivo' : 'estos archivos'}.</p>}
+      {nuevos.length > 0 && <><h2>{plural(nuevos.length, 'día nuevo', 'días nuevos')}</h2><Fechas de={nuevos} /></>}
+      {cambiados.length > 0 && <><h2>{plural(cambiados.length, 'día corregido', 'días corregidos')}</h2><Fechas de={cambiados} /></>}
+
+      {ausentes.length > 0 && (
+        <>
+          <h2>{ausentes.length === 1 ? 'Un día ya no aparece' : `${ausentes.length} días ya no aparecen`}</h2>
+          {ausentes.map((fecha) => (
+            <fieldset key={fecha}>
+              <legend>El {fechaLarga(fecha)} ya no está en MacroFactor. ¿Lo borro o lo conservo?</legend>
+              {(['conservar', 'borrar'] as const).map((accion) => (
+                <label key={accion}>
+                  <input type="radio" name={fecha} checked={decisiones[fecha] === accion} onChange={() => setDecisiones((d) => ({ ...d, [fecha]: accion }))} />
+                  {accion === 'borrar' ? 'Borrar' : 'Conservar'}
+                </label>
+              ))}
+            </fieldset>
+          ))}
+        </>
+      )}
+
+      {sinZona.length > 0 && (
+        <>
+          <h2>¿Qué trabajan estos ejercicios?</h2>
+          <p className="tenue">No están en tu tabla. Puedes corregirlo después en Ajustes.</p>
+          {sinZona.map((e) => <ElegirZona key={e} ejercicio={e} valor={zonas[e]} alElegir={(z) => setZonas((previas) => ({ ...previas, [e]: z }))} />)}
+        </>
+      )}
+
+      <div className="acciones">
+        {cargas.length > 0 && !nada && (
+          <>
+            {faltan > 0 && <p className="tenue">Te falta responder {faltan}.</p>}
+            <button type="button" className="principal" disabled={faltan > 0 || guardando} onClick={() => void guardar()}>Guardar cambios</button>
+          </>
+        )}
+        <button type="button" className="secundario" disabled={guardando} onClick={alCancelar}>{cargas.length > 0 && !nada ? 'Cancelar' : 'Elegir otro archivo'}</button>
+      </div>
+    </section>
+  )
+}
+
+const Fechas = ({ de }: { de: Fecha[] }) => (
+  <p className="tenue">{de.length <= 3 ? de.map(diaYMes).join(', ') : `Del ${diaYMes(de[0])} al ${diaYMes(de.at(-1)!)}`}</p>
+)
+
+function Resumen({ cambios: { records, zonas, forma } }: { cambios: Cambios }) {
+  const ejercicios = [...new Set(records.map((r) => r.ejercicio))]
+  return (
+    <div role="status">
+      <h1>Guardado</h1>
+      {forma && <p className="logro">Alcanzaste la forma {forma.ahora}: {FORMAS[forma.ahora - 1]}</p>}
+      {zonas.map(({ zona, antes, ahora }) => (
+        <p key={zona} className="logro">{NOMBRE_ZONA[zona]} {ahora > antes ? 'sube' : 'baja'} de nivel {antes} a {ahora}</p>
+      ))}
+      {zonas.length === 0 && <p className="tenue">Tu guerrero sigue igual: ninguna zona cambió de nivel.</p>}
+      <h2>{records.length ? plural(records.length, 'récord nuevo', 'récords nuevos') : 'Sin récords nuevos'}</h2>
+      {ejercicios.map((ejercicio) => (
+        <div key={ejercicio} className="record">
+          <h3>{ejercicio}</h3>
+          <ul>
+            {records.filter((r) => r.ejercicio === ejercicio).map((r) => (
+              <li key={r.fecha + r.tipo}>{describirRecord(r)} <span className="tenue">{diaYMes(r.fecha)}</span></li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  )
+}

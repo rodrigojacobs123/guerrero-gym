@@ -1,4 +1,4 @@
-import type { Fecha, Zona } from '../reglas/tipos'
+import type { Fecha, RecordPersonal, Zona } from '../reglas/tipos'
 
 /** Nombres provisionales: cada uno se aprueba con su forma en la fase 3. */
 export const FORMAS = ['Despertar', 'Chispa', 'Corriente', 'Forja', 'Tormenta', 'Soberano']
@@ -22,3 +22,12 @@ export const mesYAnio = con({ month: 'long', year: 'numeric' })
 export const fechaLarga = (fecha: Fecha) => `${diaSemana(fecha)} ${diaYMes(fecha)}`
 
 export const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
+
+const numero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 })
+export const kg = (n: number) => `${numero.format(n)} kg`
+export const porcentaje = (fraccion: number) => `${numero.format(fraccion * 100)} %`
+
+export function describirRecord({ tipo, antes, ahora, peso }: RecordPersonal): string {
+  if (tipo === 'reps') return `Más reps: de ${antes} a ${ahora}${peso === null ? '' : ` con ${kg(peso)}`}`
+  return `${tipo === 'peso' ? 'Más peso' : '1RM estimado'}: de ${numero.format(antes)} a ${kg(ahora)}`
+}
