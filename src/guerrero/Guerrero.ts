@@ -48,7 +48,8 @@ export class Guerrero {
   private parpadeo = { valor: 0 }
   private proximoParpadeo?: gsap.core.Tween
   private tiempo = 0
-  private cuadros = 60
+  private tiempoEfectos = 0
+  private msPorCuadro = 1000 / 60
   private intensidad = 0.5
   private conRayos = false
   private reducido = false
@@ -96,8 +97,11 @@ export class Guerrero {
     this.acomodar()
 
     this.app.ticker.add((reloj) => {
-      this.cuadros += (1000 / Math.max(1, reloj.elapsedMS) - this.cuadros) * 0.05
-      this.tiempo += reloj.deltaMS / 1000
+      // Se promedia el tiempo y no la velocidad: promediar velocidades infla el resultado.
+      this.msPorCuadro += (reloj.elapsedMS - this.msPorCuadro) * 0.05
+      const segundos = reloj.deltaMS / 1000
+      this.tiempo += segundos
+      this.tiempoEfectos += segundos * (this.reducido ? 0.2 : 1)
       this.actualizar()
     })
     this.programarParpadeo()
@@ -172,7 +176,7 @@ export class Guerrero {
     pelo.uRespiro = respiro
     pelo.uTiempo = this.tiempo
     pelo.uViento = this.reducido ? 0 : 1
-    for (const efecto of this.efectos) efecto.actualizar(this.tiempo, this.intensidad)
+    for (const efecto of this.efectos) efecto.actualizar(this.tiempoEfectos, this.intensidad)
   }
 
   /** En pausa nadie dibuja solo: cada cambio se muestra al momento. */
@@ -216,6 +220,12 @@ export class Guerrero {
     gsap.to(this.niveles, { ...destino, duration: segundos, ease: 'power2.inOut', onUpdate: this.aplicarNiveles })
   }
 
+  /** Niveles que se ven en este instante, también a media transición. */
+  nivelesActuales(): Niveles {
+    // GSAP guarda datos propios en el objeto que anima; aquí solo salen los números.
+    return Object.fromEntries(Object.entries(this.niveles).filter(([, n]) => typeof n === 'number'))
+  }
+
   fijarMovimientoReducido(activo: boolean) {
     this.reducido = activo
     this.mostrarEfectos()
@@ -253,7 +263,7 @@ export class Guerrero {
   }
 
   fps() {
-    return Math.round(this.cuadros)
+    return Math.round(1000 / Math.max(1, this.msPorCuadro))
   }
 
   destruir() {

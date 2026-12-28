@@ -1,0 +1,157 @@
+.demo {
+  position: relative;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: minmax(320px, 1fr) auto;
+}
+
+.escenario {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.escenario canvas {
+  display: block;
+}
+
+.fps {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  right: calc(env(safe-area-inset-right) + 18px);
+  margin: 0;
+  color: var(--bruma);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.error {
+  position: absolute;
+  top: 30%;
+  left: 24px;
+  right: 24px;
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.4;
+}
+
+.panel {
+  padding: 4px calc(env(safe-area-inset-right) + 20px) calc(env(safe-area-inset-bottom) + 14px)
+    calc(env(safe-area-inset-left) + 20px);
+}
+
+.deslizador {
+  --color: var(--oro);
+  display: grid;
+  grid-template-columns: 74px 1fr 54px;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+}
+
+.deslizador.aura {
+  --color: var(--rayo);
+}
+
+.deslizador label {
+  font-weight: 600;
+}
+
+.valor {
+  color: var(--color);
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.deslizador input {
+  --pulgar: 28px;
+  --recorrido: calc(100% - var(--pulgar));
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 46px;
+  margin: 0;
+  background: none;
+  touch-action: pan-y;
+}
+
+.deslizador input::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    var(--color) calc(var(--pulgar) / 2 + var(--recorrido) * var(--lleno)),
+    var(--acero) 0
+  );
+}
+
+/* Cinco muescas: una por nivel de músculo. */
+.deslizador.musculo input::-webkit-slider-runnable-track {
+  background:
+    repeating-linear-gradient(90deg, var(--noche) 0 2px, transparent 2px 20%) calc(var(--pulgar) / 2) 0 /
+      var(--recorrido) 100% no-repeat,
+    linear-gradient(
+      90deg,
+      var(--color) calc(var(--pulgar) / 2 + var(--recorrido) * var(--lleno)),
+      var(--acero) 0
+    );
+}
+
+.deslizador input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--pulgar);
+  height: var(--pulgar);
+  margin-top: -10px;
+  border: 3px solid var(--color);
+  border-radius: 50%;
+  background: var(--noche);
+}
+
+.interruptores {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.interruptores label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  font-size: 18px;
+}
+
+.interruptores input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--rayo);
+}
+
+.crecer {
+  width: 100%;
+  min-height: 54px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--oro);
+  color: #1a1203;
+  font: inherit;
+  font-size: 21px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+
+.crecer:active {
+  background: #ffcf5c;
+}
+
+.crecer:disabled,
+.deslizador input:disabled {
+  opacity: 0.4;
+}
+
+:is(.crecer, .panel input):focus-visible {
+  outline: 3px solid var(--hueso);
+  outline-offset: 2px;
+}

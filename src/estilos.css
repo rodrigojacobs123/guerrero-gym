@@ -1,11 +1,22 @@
 :root {
+  --noche: #070a14;
+  --acero: #1b2646;
+  --hueso: #eaf0ff;
+  --bruma: #a3b1d4;
+  --oro: #f2b632;
+  --rayo: #4f92ff;
+
   color-scheme: dark;
-  font-family: system-ui, sans-serif;
-  background: #070a14;
-  color: #e9eefc;
+  font-family: 'Avenir Next Condensed', 'Avenir Next', system-ui, sans-serif;
+  background: var(--noche);
+  color: var(--hueso);
+  -webkit-text-size-adjust: 100%;
 }
-* { box-sizing: border-box; }
-body { margin: 0; }
-.demo { height: 100dvh; display: grid; grid-template-rows: 1fr auto; }
-.escenario { min-height: 0; overflow: hidden; }
-.escenario canvas { display: block; }
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}

@@ -47,6 +47,7 @@ export function crearAura(silueta: Texture, capa: 'trasera' | 'delantera'): Efec
         uTiempo: { value: 0, type: 'f32' },
         uIntensidad: { value: 0, type: 'f32' },
         uFuerza: { value: capa === 'trasera' ? 1 : 0.25, type: 'f32' },
+        uSoloOrilla: { value: capa === 'delantera' ? 1 : 0, type: 'f32' },
         uColorAura: { value: new Float32Array(new Color(AZUL).toRgbArray()), type: 'vec3<f32>' },
         uColorNucleo: { value: new Float32Array(new Color(NUCLEO).toRgbArray()), type: 'vec3<f32>' },
       },

@@ -103,6 +103,7 @@ uniform sampler2D uSilueta;
 uniform float uTiempo;
 uniform float uIntensidad;
 uniform float uFuerza;
+uniform float uSoloOrilla;
 uniform vec3 uColorAura;
 uniform vec3 uColorNucleo;
 
@@ -132,6 +133,10 @@ void main() {
   float flama = smoothstep(0.62 - 0.45 * uIntensidad, 0.95, cerca.g + (n - 0.35) * 0.75);
   float halo = cerca.b * (0.35 + 0.65 * m) * uIntensidad;
   float luz = contorno * (0.35 + 0.5 * uIntensidad) + flama * uIntensidad + halo * 0.6;
+
+  // Delante del cuerpo solo se enciende el contorno: si no, destiñe piel y ropa.
+  float dentro = smoothstep(0.55, 0.95, texture(uSilueta, vUV).r);
+  luz *= 1.0 - dentro * uSoloOrilla;
 
   // Se apaga antes de la orilla de la imagen, para no mostrar un corte recto.
   vec2 orilla = smoothstep(vec2(0.0), vec2(0.07, 0.035), vUV) * smoothstep(vec2(0.0), vec2(0.07, 0.035), 1.0 - vUV);

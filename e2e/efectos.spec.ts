@@ -74,3 +74,40 @@ test('se recupera si Safari libera la gráfica', async ({ page }) => {
   // Respira y el aura se mueve, así que no es idéntica; el cuerpo sí debe estar en su lugar.
   expect(await cambios(page, antes, await foto(page), CUERPO)).toBeLessThan(0.12)
 })
+
+test('con movimiento reducido el aura va más lenta', async ({ page }) => {
+  await abrir(page)
+  const JUNTO_A_LA_CABEZA: Caja = [0.3, 0.03, 0.4, 0.16]
+  const movimiento = async (reducido: boolean) => {
+    await page.evaluate((r) => {
+      window.guerrero!.fijarAura(1)
+      window.guerrero!.pausar(false)
+      window.guerrero!.fijarMovimientoReducido(r)
+    }, reducido)
+    let suma = 0
+    for (let i = 0; i < 3; i++) {
+      const a = await foto(page)
+      await page.waitForTimeout(250)
+      suma += await cambios(page, a, await foto(page), JUNTO_A_LA_CABEZA)
+    }
+    return suma
+  }
+  const normal = await movimiento(false)
+  const reducido = await movimiento(true)
+  expect(normal).toBeGreaterThan(0.1)
+  expect(reducido).toBeLessThan(normal * 0.7)
+})
+
+test('el aura no destiñe el cuerpo', async ({ page }) => {
+  await abrir(page)
+  await congelar(page)
+  const PIERNA: Caja = [0.38, 0.6, 0.42, 0.8]
+  const conAura = async (intensidad: number) => {
+    await page.evaluate((i) => {
+      window.guerrero!.fijarMovimientoReducido(true) // sin partículas encima
+      window.guerrero!.fijarAura(i)
+    }, intensidad)
+    return foto(page)
+  }
+  expect(await cambios(page, await conAura(0), await conAura(1), PIERNA)).toBeLessThan(0.1)
+})
