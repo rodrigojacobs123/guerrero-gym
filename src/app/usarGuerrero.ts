@@ -1,0 +1,141 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import * as acciones from '../datos/acciones'
+import { abrirAlmacen, type Almacen } from '../datos/almacen'
+import { crearRepo, ErrorDeGitHub, type Problema } from '../datos/github'
+import { sincronizar } from '../datos/sincronizar'
+import type { Guardado } from '../datos/tipos'
+import { calcularEstado, type Estado } from '../reglas/estado'
+import { fechaMexico } from '../reglas/fechas'
+import type { Fecha } from '../reglas/tipos'
+
+const ESPERA_PARA_SUBIR = 2000
+const REVISAR_LA_HORA = 5000
+
+export type Sincro = {
+  fase: 'sin token' | 'al día' | 'pendiente' | 'sincronizando' | Problema
+  mensaje?: string
+  ahora(): Promise<void>
+}
+
+export type AppGuerrero = {
+  almacen: Almacen
+  guardado: Guardado
+  estado: Estado
+  hoy: Fecha
+  marcar(fecha: Fecha): Promise<void>
+  /** Marca el día que sea al tocar, aunque la pantalla se haya quedado abierta desde ayer. */
+  marcarHoy(): Promise<void>
+  deshacer(fecha: Fecha): Promise<void>
+  aplicar(cambio: (g: Guardado) => Guardado): Promise<void>
+  sincro: Sincro
+}
+
+export const ContextoGuerrero = createContext<AppGuerrero | null>(null)
+export function usarGuerrero(): AppGuerrero {
+  const app = useContext(ContextoGuerrero)
+  if (!app) throw new Error('usarGuerrero solo funciona dentro de la app')
+  return app
+}
+
+/** Datos del teléfono, estado calculado y sincronización. null mientras abre. */
+export function iniciarGuerrero(): { app: AppGuerrero | null; error: string } {
+  const [almacen, setAlmacen] = useState<Almacen | null>(null)
+  const [guardado, setGuardado] = useState<Guardado | null>(null)
+  const [hoy, setHoy] = useState(() => fechaMexico(new Date()))
+  const [fase, setFase] = useState<Pick<Sincro, 'fase' | 'mensaje'>>({ fase: 'sin token' })
+  const [error, setError] = useState('')
+  const enCurso = useRef<Promise<void> | null>(null)
+  const repetir = useRef(false)
+  const espera = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  useEffect(() => {
+    let vigente = true
+    navigator.storage?.persist?.().catch(() => {}) // pide que iOS no borre los datos por falta de espacio
+    abrirAlmacen()
+      .then(async (nuevo) => [nuevo, await nuevo.leer()] as const)
+      .then(([nuevo, datos]) => {
+        if (!vigente) return
+        setAlmacen(nuevo)
+        setGuardado(datos)
+      })
+      .catch(() => vigente && setError('No pude abrir los datos guardados en este teléfono. Cierra la app y vuelve a abrirla.'))
+    return () => void (vigente = false)
+  }, [])
+
+  const sincronizarAhora = useCallback((): Promise<void> => {
+    if (!almacen) return Promise.resolve()
+    if (enCurso.current) {
+      repetir.current = true
+      return enCurso.current
+    }
+    clearTimeout(espera.current)
+    const tarea = async () => {
+      const token = await almacen.leerToken()
+      if (!token) return setFase({ fase: 'sin token' })
+      setFase({ fase: 'sincronizando' })
+      try {
+        do {
+          repetir.current = false
+          await sincronizar(almacen, crearRepo(token))
+          setGuardado(await almacen.leer())
+        } while (repetir.current)
+        setFase({ fase: 'al día' })
+      } catch (e) {
+        setGuardado(await almacen.leer())
+        const { problema, message } = e instanceof ErrorDeGitHub ? e : new ErrorDeGitHub('github')
+        setFase({ fase: problema, mensaje: message })
+      }
+    }
+    enCurso.current = tarea().finally(() => (enCurso.current = null))
+    return enCurso.current
+  }, [almacen])
+
+  useEffect(() => {
+    if (!almacen) return
+    void sincronizarAhora()
+    const revisar = () => setHoy(fechaMexico(new Date()))
+    const alVolver = () => {
+      if (document.visibilityState !== 'visible') return
+      revisar()
+      void almacen.leer().then(setGuardado)
+      void sincronizarAhora()
+    }
+    const alConectar = () => void sincronizarAhora()
+    const reloj = setInterval(revisar, REVISAR_LA_HORA)
+    document.addEventListener('visibilitychange', alVolver)
+    window.addEventListener('online', alConectar)
+    return () => {
+      clearInterval(reloj)
+      clearTimeout(espera.current)
+      document.removeEventListener('visibilitychange', alVolver)
+      window.removeEventListener('online', alConectar)
+    }
+  }, [almacen, sincronizarAhora])
+
+  const aplicar = useCallback(async (cambio: (g: Guardado) => Guardado) => {
+    if (!almacen) return
+    setGuardado(await almacen.cambiar(cambio))
+    setFase((f) => (f.fase === 'al día' ? { fase: 'pendiente' } : f))
+    clearTimeout(espera.current)
+    espera.current = setTimeout(() => void sincronizarAhora(), ESPERA_PARA_SUBIR)
+  }, [almacen, sincronizarAhora])
+
+  const estado = useMemo(
+    () => guardado && calcularEstado(acciones.aDatos(guardado), new Date()),
+    [guardado, hoy],
+  )
+
+  const app = useMemo(() => almacen && guardado && estado && {
+    almacen, guardado, estado, hoy, aplicar,
+    marcar: (fecha: Fecha) => aplicar((g) => acciones.marcar(g, fecha, new Date())),
+    marcarHoy: () => {
+      const ahora = new Date()
+      setHoy(fechaMexico(ahora))
+      return aplicar((g) => acciones.marcar(g, fechaMexico(ahora), ahora))
+    },
+    deshacer: (fecha: Fecha) => aplicar((g) => acciones.deshacer(g, fecha, new Date())),
+    sincro: { ...fase, ahora: sincronizarAhora },
+  }, [almacen, guardado, estado, hoy, aplicar, fase, sincronizarAhora])
+
+  return { app, error }
+}

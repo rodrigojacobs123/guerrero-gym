@@ -6,6 +6,12 @@
   --oro: #f2b632;
   --rayo: #4f92ff;
 
+  /* Orillas que ocupa el sistema: isla dinámica, barra de inicio y esquinas. */
+  --seguro-arriba: env(safe-area-inset-top);
+  --seguro-abajo: env(safe-area-inset-bottom);
+  --seguro-izquierda: env(safe-area-inset-left);
+  --seguro-derecha: env(safe-area-inset-right);
+
   color-scheme: dark;
   font-family: 'Avenir Next Condensed', 'Avenir Next', system-ui, sans-serif;
   background: var(--noche);
@@ -15,6 +21,11 @@
 
 * {
   box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
 }
 
 body {

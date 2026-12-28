@@ -1,0 +1,26 @@
+.barra {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 0 calc(var(--seguro-derecha) + 8px) var(--seguro-abajo) calc(var(--seguro-izquierda) + 8px);
+  background: var(--noche);
+  border-top: 1px solid var(--acero);
+}
+
+.barra button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 58px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bruma);
+  font: 500 14px/1.1 inherit;
+  font-family: inherit;
+}
+
+.barra button[aria-current] {
+  color: var(--oro);
+  font-weight: 700;
+}

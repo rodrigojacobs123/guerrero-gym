@@ -1,0 +1,35 @@
+import { aDatos } from '../datos/acciones'
+import type { Guardado } from '../datos/tipos'
+import { debeExportar, diasSinMarcar } from '../excel/fusionar'
+import { puedeMarcar } from '../reglas/asistencia'
+import type { Estado } from '../reglas/estado'
+import { sumarDias } from '../reglas/fechas'
+import { fechaLarga } from './textos'
+
+export type Aviso = { texto: string; ir?: 'subir' }
+
+/** Lo que conviene atender hoy, de lo más urgente a lo menos. */
+export function calcularAvisos(estado: Estado, guardado: Guardado): Aviso[] {
+  const { marcas, historial } = aDatos(guardado)
+  const avisos: Aviso[] = []
+  if (estado.semanas.at(-2)?.estado === 'pendiente')
+    avisos.push({ texto: 'Te falta 1 día para cumplir la semana pasada. Marca el domingo hoy, si fuiste.' })
+  if (debeExportar(historial, estado.hoy))
+    avisos.push({ texto: 'Sube tu Excel esta semana: MacroFactor solo exporta las últimas 4.', ir: 'subir' })
+
+  const sinMarcar = diasSinMarcar(historial, marcas)
+  if (!guardado.cargaInicial) {
+    if (sinMarcar.length) avisos.push({ texto: 'Confirma los días que fuiste al gym antes de tener la app.', ir: 'subir' })
+  } else {
+    // Solo la semana en curso: los días más viejos ya no se pueden marcar y el aviso nunca se iría.
+    const lunes = estado.semanas.at(-1)?.lunes ?? estado.hoy
+    const ayer = sumarDias(estado.hoy, -1)
+    for (const fecha of sinMarcar.filter((f) => f >= lunes))
+      avisos.push({
+        texto: fecha >= ayer && puedeMarcar(fecha, estado.hoy, marcas)
+          ? `Tu Excel trae un entrenamiento del ${fechaLarga(fecha)}. Márcalo si fuiste al gym.`
+          : `Tu Excel trae un entrenamiento del ${fechaLarga(fecha)} sin marcar. Cuenta para tus récords, no para la semana.`,
+      })
+  }
+  return avisos
+}

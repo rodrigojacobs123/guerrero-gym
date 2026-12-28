@@ -1,0 +1,68 @@
+.semana {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 14px;
+}
+
+.semana ol {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin: 0;
+  padding: 0 0 0 5px;
+  list-style: none;
+}
+
+.semana li {
+  color: var(--bruma);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.semana i {
+  display: block;
+  height: 26px;
+  transform: skewX(-16deg);
+  background: linear-gradient(var(--oro) 0 0) left / 0 100% no-repeat var(--acero);
+  transition: background-size 0.45s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.semana li[data-pasado]:not([data-marcado]) i {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--acero);
+}
+
+.semana li[data-marcado] i {
+  background-size: 100% 100%;
+}
+
+.semana li[aria-current] {
+  color: var(--hueso);
+}
+
+.semana li[aria-current]:not([data-marcado]) i {
+  box-shadow: inset 0 0 0 2px var(--rayo);
+}
+
+.semana > p {
+  margin: 0;
+  min-width: 44px;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 26px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.semana[data-completa] > p {
+  color: var(--oro);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .semana i {
+    transition: none;
+  }
+}

@@ -1,0 +1,25 @@
+.escena {
+  position: relative;
+  min-height: 0;
+  background: radial-gradient(80% 60% at 50% 55%, #14204a, var(--noche));
+}
+
+.escena .lienzo {
+  position: absolute;
+  inset: var(--seguro-arriba) 0 0;
+  overflow: hidden;
+}
+
+.escena canvas {
+  display: block;
+}
+
+.escena > p {
+  position: absolute;
+  inset: 45% 32px auto;
+  margin: 0;
+  color: var(--bruma);
+  font-size: 18px;
+  line-height: 1.4;
+  text-align: center;
+}

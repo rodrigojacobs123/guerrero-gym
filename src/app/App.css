@@ -1,0 +1,22 @@
+.app {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.app button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app :focus-visible {
+  outline: 3px solid var(--hueso);
+  outline-offset: 2px;
+}
+
+.falla {
+  margin: 30vh 28px 0;
+  font-size: 20px;
+  line-height: 1.4;
+}

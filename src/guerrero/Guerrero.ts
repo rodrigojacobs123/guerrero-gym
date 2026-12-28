@@ -259,6 +259,10 @@ export class Guerrero {
     this.redibujar()
   }
 
+  auraActual() {
+    return this.intensidad
+  }
+
   fijarRayos(activo: boolean) {
     this.conRayos = activo
     this.mostrarEfectos()
