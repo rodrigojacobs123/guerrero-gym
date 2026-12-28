@@ -1,6 +1,9 @@
+import json
+
 import pytest
 from PIL import Image, ImageDraw
 
+from arte import marcar
 from arte.marcar import pares_de_contorno
 
 
@@ -25,3 +28,14 @@ def test_avisa_si_una_marca_queda_lejos_del_contorno():
     tramo = [[[200, 300], [100, 100]], [[150, 500], [100, 500]]]
     with pytest.raises(ValueError, match="lejos del contorno"):
         pares_de_contorno(rectangulo(150, 250), rectangulo(100, 300), [tramo])
+
+
+def test_una_marca_mal_puesta_se_explica_sin_error_tecnico(tmp_path, monkeypatch):
+    (tmp_path / "crudo").mkdir()
+    for nombre in ("delgado", "musculoso"):
+        rectangulo(150, 250).resize((1024, 1536)).save(tmp_path / "crudo" / f"{nombre}.png")
+    marcas = {"fijas": [[0, 0, 1024, 1536]], "contornos": [[[[600, 700], [384, 700]], [[384, 900], [384, 900]]]]}
+    (tmp_path / "marcas.json").write_text(json.dumps(marcas))
+    monkeypatch.setattr("sys.argv", ["marcar", str(tmp_path)])
+    with pytest.raises(SystemExit, match=r"600, 700.*lejos del contorno"):
+        marcar.main()

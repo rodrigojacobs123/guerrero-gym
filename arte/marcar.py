@@ -18,6 +18,10 @@ from arte.componer import TAMANO, alinear, limpiar
 LEJOS = 14
 
 
+class MarcaLejana(ValueError):
+    """Una marca de contorno no cae sobre la orilla de la figura."""
+
+
 def _contorno(imagen: Image.Image) -> np.ndarray:
     solido = (np.asarray(imagen)[..., 3] > 128).astype(np.uint8)
     contornos, _ = cv2.findContours(solido, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
@@ -30,7 +34,10 @@ def _tramo(contorno: np.ndarray, desde, hasta) -> np.ndarray:
     for marca in (desde, hasta):
         distancias = np.linalg.norm(contorno - marca, axis=1)
         if distancias.min() > LEJOS:
-            raise ValueError(f"La marca {marca} quedó lejos del contorno ({distancias.min():.0f} px).")
+            raise MarcaLejana(
+                f"La marca ({marca[0]:g}, {marca[1]:g}) quedó lejos del contorno, a {distancias.min():.0f} px. "
+                "Acércala a la orilla de la figura en marcas.json."
+            )
         indices.append(int(distancias.argmin()))
     i, j = indices
     n = len(contorno)
@@ -73,7 +80,10 @@ def main() -> None:
     fijas = [caja(c) for c in marcas["fijas"]]
     base = limpiar(Image.open(carpeta / "crudo/delgado.png"))
     musculoso, _ = alinear(base, limpiar(Image.open(carpeta / "crudo/musculoso.png")), fijas)
-    pares = pares_de_contorno(base, musculoso, marcas["contornos"])
+    try:
+        pares = pares_de_contorno(base, musculoso, marcas["contornos"])
+    except MarcaLejana as error:
+        sys.exit(str(error))
     pares += [{"de": punto(de), "a": punto(a)} for de, a in marcas["puntos"]]
     zonas = {
         "cabeza": caja(marcas["cabeza"]),
