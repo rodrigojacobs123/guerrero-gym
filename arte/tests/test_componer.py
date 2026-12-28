@@ -55,7 +55,9 @@ def test_componer_entrega_capas_iguales(prueba):
     carpeta, zonas = prueba
     rutas = componer(carpeta, zonas)
     assert {r.name for r in rutas} == CAPAS
-    assert {Image.open(r).size for r in rutas} == {(1024, 1536)}
+    assert {Image.open(r).size for r in rutas if r.name != "silueta.png"} == {(1024, 1536)}
+    # La silueta lleva aire alrededor y va a la mitad de tamaño.
+    assert Image.open(carpeta / "final/silueta.png").size == (635, 952)
     assert json.loads((carpeta / "final/zonas.json").read_text())["zonas"]["hombros"]
 
 

@@ -1,12 +1,19 @@
 import {
   Color, Container, Graphics, Mesh, MeshGeometry, Particle, ParticleContainer, Rectangle, Shader, Sprite, Texture,
 } from 'pixi.js'
+import { conMargen, MARGEN } from './malla'
 import { AURA } from './shaders'
+import type { Rejilla } from './tipos'
 
 export const ANCHO = 1024
 export const ALTO = 1536
 const AZUL = '#2F7BFF'
 const NUCLEO = '#9CC8FF'
+
+export interface Aura extends Efecto {
+  /** Sigue al cuerpo cuando cambia de tamaño. */
+  deformar(posiciones: Float32Array): void
+}
 
 export interface Efecto {
   vista: Container
@@ -38,7 +45,7 @@ export function crearFondo() {
   }
 }
 
-export function crearAura(silueta: Texture, capa: 'trasera' | 'delantera'): Efecto {
+export function crearAura(silueta: Texture, capa: 'trasera' | 'delantera', rejilla: Rejilla): Aura {
   const shader = Shader.from({
     gl: AURA,
     resources: {
@@ -47,6 +54,7 @@ export function crearAura(silueta: Texture, capa: 'trasera' | 'delantera'): Efec
         uTiempo: { value: 0, type: 'f32' },
         uIntensidad: { value: 0, type: 'f32' },
         uFuerza: { value: capa === 'trasera' ? 1 : 0.25, type: 'f32' },
+        uMargen: { value: MARGEN, type: 'f32' },
         uSoloOrilla: { value: capa === 'delantera' ? 1 : 0, type: 'f32' },
         uColorAura: { value: new Float32Array(new Color(AZUL).toRgbArray()), type: 'vec3<f32>' },
         uColorNucleo: { value: new Float32Array(new Color(NUCLEO).toRgbArray()), type: 'vec3<f32>' },
@@ -54,9 +62,9 @@ export function crearAura(silueta: Texture, capa: 'trasera' | 'delantera'): Efec
     },
   })
   const geometry = new MeshGeometry({
-    positions: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
-    uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
-    indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+    positions: conMargen(rejilla, rejilla.posiciones),
+    uvs: conMargen(rejilla, rejilla.posiciones),
+    indices: rejilla.indices,
   })
   const vista = new Mesh({ geometry, shader })
   vista.scale.set(ANCHO, ALTO)
@@ -70,6 +78,9 @@ export function crearAura(silueta: Texture, capa: 'trasera' | 'delantera'): Efec
       const valores = shader.resources.aura.uniforms
       valores.uTiempo = segundos + desfase
       valores.uIntensidad = intensidad
+    },
+    deformar(posiciones) {
+      geometry.positions = conMargen(rejilla, posiciones)
     },
     destruir() {
       geometry.destroy()

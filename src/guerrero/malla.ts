@@ -1,8 +1,10 @@
 import type { Campo, DatosZonas, Mezcla, Niveles, Punto, Rejilla, Zona } from './tipos'
 
 const NIVEL_MAXIMO = 5
-/** Ancho del borde donde una zona se desvanece. */
-const BORDE = 0.055
+/** Ancho del borde donde una zona se desvanece. Más angosto, la malla se dobla sobre sí misma. */
+const BORDE = 0.1
+/** La cabeza nunca cambia; el músculo se apaga en esta distancia al acercarse a ella. */
+const BORDE_CABEZA = 0.03
 
 export function crearRejilla(cols: number, filas: number): Rejilla {
   const posiciones = new Float32Array((cols + 1) * (filas + 1) * 2)
@@ -50,6 +52,18 @@ function fraccion(nivel: number | undefined): number {
   return Math.min(NIVEL_MAXIMO, Math.max(0, nivel)) / NIVEL_MAXIMO
 }
 
+/** Aire alrededor de la ilustración para el aura. Igual que MARGEN en arte/componer.py. */
+export const MARGEN = 0.12
+
+/** Estira hacia afuera la orilla de la rejilla; el centro queda igual. */
+export function conMargen(rejilla: Rejilla, posiciones: Float32Array): Float32Array {
+  return posiciones.map((valor, i) => {
+    const original = rejilla.posiciones[i]
+    if (original === 0) return -MARGEN
+    return original === 1 ? 1 + MARGEN : valor
+  })
+}
+
 /** Dónde está, en la ilustración musculosa, cada punto del cuerpo delgado. */
 export function uvMusculoso(rejilla: Rejilla, campo: Campo): Float32Array {
   return rejilla.posiciones.map((valor, i) => valor + campo.datos[i])
@@ -64,6 +78,8 @@ export function calcularMezcla(rejilla: Rejilla, datos: DatosZonas, niveles: Niv
   const total = posiciones.length / 2
   const mezcla = new Float32Array(total)
   const zonas = Object.entries(datos.zonas) as [Zona, Punto[][]][]
+  const [x0, y0, x1, y1] = datos.cabeza
+  const cabeza: Punto[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
 
   for (let i = 0; i < total; i++) {
     const x = posiciones[i * 2]
@@ -75,7 +91,8 @@ export function calcularMezcla(rejilla: Rejilla, datos: DatosZonas, niveles: Niv
       suma += fuerza
       peso += fuerza * fraccion(niveles[zona])
     }
-    const w = peso / Math.max(1, suma)
+    const libre = 1 - influencia(x, y, cabeza, BORDE_CABEZA)
+    const w = (peso / Math.max(1, suma)) * libre
     mezcla[i] = w
     posiciones[i * 2] = x + w * datos.campo.datos[i * 2]
     posiciones[i * 2 + 1] = y + w * datos.campo.datos[i * 2 + 1]

@@ -1,6 +1,6 @@
 import gsap from 'gsap'
 import { Application, Assets, Buffer, BufferUsage, Container, Mesh, MeshGeometry, Shader, Texture } from 'pixi.js'
-import { ALTO, ANCHO, crearAura, crearFondo, crearParticulas, crearRayos, type Efecto } from './efectos'
+import { ALTO, ANCHO, crearAura, crearFondo, crearParticulas, crearRayos, type Aura, type Efecto } from './efectos'
 import { calcularMezcla, crearRejilla, uvMusculoso } from './malla'
 import { CUERPO, PELO } from './shaders'
 import type { DatosZonas, Niveles, Rejilla, Zona } from './tipos'
@@ -40,6 +40,7 @@ export class Guerrero {
   private readonly rayos = crearRayos()
   private readonly particulas = crearParticulas(PARTICULAS)
   private efectos: Efecto[] = []
+  private auras: Aura[] = []
   private readonly niveles: Record<string, number> = {}
   private cuerpo!: Mesh<MeshGeometry, Shader>
   private pelo!: Mesh<MeshGeometry, Shader>
@@ -82,8 +83,9 @@ export class Guerrero {
 
     this.crearCuerpo(texturas)
     this.crearPelo(texturas)
-    const trasera = crearAura(texturas.silueta, 'trasera')
-    const delantera = crearAura(texturas.silueta, 'delantera')
+    const trasera = crearAura(texturas.silueta, 'trasera', this.rejilla)
+    const delantera = crearAura(texturas.silueta, 'delantera', this.rejilla)
+    this.auras = [trasera, delantera]
     this.efectos = [trasera, delantera, this.particulas, this.rayos]
     this.figura.addChild(
       trasera.vista, this.cuerpo, this.pelo, delantera.vista, this.particulas.vista, this.rayos.vista,
@@ -158,11 +160,11 @@ export class Guerrero {
     this.pelo.scale.set(ANCHO, ALTO)
   }
 
-  /** Los brazos no llegan a la orilla de la ilustración: se aprovecha ese margen. */
+  /** Los brazos no llegan a la orilla, así que se aprovecha el ancho; arriba queda aire para el aura. */
   private acomodar = () => {
     const { width, height } = this.app.screen
     this.fondo.ajustar(width, height)
-    const escala = Math.min(width / (ANCHO * 0.76), height / (ALTO * 0.98))
+    const escala = Math.min(width / (ANCHO * 0.76), height / (ALTO * 1.07))
     this.figura.scale.set(escala)
     this.figura.position.set((width - ANCHO * escala) / 2, (height - ALTO * escala) / 2)
   }
@@ -202,6 +204,7 @@ export class Guerrero {
     const m = calcularMezcla(this.rejilla, this.datos, this.niveles as Niveles)
     this.cuerpo.geometry.positions = m.posiciones
     this.mezcla.data = m.mezcla
+    for (const aura of this.auras) aura.deformar(m.posiciones)
     this.redibujar()
   }
 

@@ -104,6 +104,7 @@ uniform float uTiempo;
 uniform float uIntensidad;
 uniform float uFuerza;
 uniform float uSoloOrilla;
+uniform float uMargen;
 uniform vec3 uColorAura;
 uniform vec3 uColorNucleo;
 
@@ -119,6 +120,9 @@ float ruido(vec2 p) {
   return mix(mix(azar(i), azar(i + vec2(1.0, 0.0)), f.x),
              mix(azar(i + vec2(0.0, 1.0)), azar(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+vec3 silueta(vec2 p) {
+  return texture(uSilueta, (p + uMargen) / (1.0 + 2.0 * uMargen)).rgb;
+}
 float llamas(vec2 p) {
   return 0.55 * ruido(p) + 0.3 * ruido(p * 2.1 + 7.0) + 0.15 * ruido(p * 4.3 + 19.0);
 }
@@ -127,7 +131,7 @@ void main() {
   float n = llamas(vec2(vUV.x * 13.0, vUV.y * 9.0 + uTiempo * 1.5));
   float m = llamas(vec2(vUV.x * 6.0 + 40.0, vUV.y * 4.0 + uTiempo * 0.8));
   vec2 lugar = vUV + vec2((m - 0.5) * 0.05, n * 0.055 * uIntensidad);
-  vec3 cerca = texture(uSilueta, lugar).rgb;
+  vec3 cerca = silueta(lugar);
 
   float contorno = smoothstep(0.08, 0.55, cerca.r);
   float flama = smoothstep(0.62 - 0.45 * uIntensidad, 0.95, cerca.g + (n - 0.35) * 0.75);
@@ -135,11 +139,12 @@ void main() {
   float luz = contorno * (0.35 + 0.5 * uIntensidad) + flama * uIntensidad + halo * 0.6;
 
   // Delante del cuerpo solo se enciende el contorno: si no, destiñe piel y ropa.
-  float dentro = smoothstep(0.55, 0.95, texture(uSilueta, vUV).r);
+  float dentro = smoothstep(0.55, 0.95, silueta(vUV).r);
   luz *= 1.0 - dentro * uSoloOrilla;
 
-  // Se apaga antes de la orilla de la imagen, para no mostrar un corte recto.
-  vec2 orilla = smoothstep(vec2(0.0), vec2(0.07, 0.035), vUV) * smoothstep(vec2(0.0), vec2(0.07, 0.035), 1.0 - vUV);
+  // Se apaga antes de la orilla, para no mostrar un corte recto.
+  vec2 adentro = min(vUV, 1.0 - vUV) + uMargen;
+  vec2 orilla = smoothstep(vec2(0.0), vec2(0.07, 0.05), adentro);
   float a = clamp(luz, 0.0, 1.0) * orilla.x * orilla.y * smoothstep(0.0, 0.12, uIntensidad) * uFuerza;
   vec3 color = mix(uColorAura, uColorNucleo, clamp(contorno * 0.6 + flama * 0.35, 0.0, 1.0));
   finalColor = vec4(color * a, a);

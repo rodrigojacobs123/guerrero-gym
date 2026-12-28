@@ -16,6 +16,8 @@ from PIL import Image, ImageDraw, ImageFilter
 TAMANO = (1024, 1536)
 PARECIDO_MINIMO = 0.85
 BORDE_SUAVE = 8
+# Aire alrededor de la ilustración para que el aura no se corte. Igual que MARGEN en src/guerrero/malla.ts.
+MARGEN = 0.12
 
 
 class ErrorAlineacion(Exception):
@@ -33,6 +35,20 @@ def _mascara_cajas(tamano, cajas) -> np.ndarray:
     for x0, y0, x1, y1 in cajas:
         mascara[int(y0 * alto) : int(y1 * alto), int(x0 * ancho) : int(x1 * ancho)] = 255
     return mascara
+
+
+def limpiar(imagen: Image.Image) -> Image.Image:
+    """Quita manchas sueltas del fondo: solo queda la figura con su orilla suave."""
+    datos = np.asarray(imagen.convert("RGBA")).copy()
+    solido = (datos[..., 3] > 200).astype(np.uint8)
+    _, etiquetas, medidas, _ = cv2.connectedComponentsWithStats(solido, connectivity=8)
+    if len(medidas) < 2:
+        return imagen
+    mayor = 1 + int(medidas[1:, cv2.CC_STAT_AREA].argmax())
+    figura = (etiquetas == mayor).astype(np.uint8)
+    cerca = cv2.dilate(figura, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
+    datos[..., 3] *= cerca
+    return Image.fromarray(datos, "RGBA")
 
 
 def alinear(base: Image.Image, variante: Image.Image, cajas_fijas) -> tuple[Image.Image, float]:
@@ -106,11 +122,15 @@ def _capa_pelo(base: np.ndarray, sin_pelo: np.ndarray, poligono) -> np.ndarray:
     return ((cambio - 10) / 20).clip(0, 1) * _mascara_poligono(poligono)
 
 
-def _silueta(*capas: Image.Image) -> Image.Image:
+def _silueta(cuerpo: Image.Image) -> Image.Image:
     """Distancia aproximada al cuerpo en tres alcances: cerca (R), media (G) y lejos (B)."""
-    alfa = np.maximum.reduce([np.asarray(c)[..., 3] for c in capas])
-    cuerpo = Image.fromarray(alfa, "L")
-    return Image.merge("RGB", [cuerpo.filter(ImageFilter.GaussianBlur(r)) for r in (10, 36, 90)])
+    ancho, alto = cuerpo.size
+    aire = (round(ancho * MARGEN), round(alto * MARGEN))
+    amplia = Image.new("L", (ancho + 2 * aire[0], alto + 2 * aire[1]), 0)
+    amplia.paste(cuerpo.getchannel("A"), aire)
+    borrosa = Image.merge("RGB", [amplia.filter(ImageFilter.GaussianBlur(r)) for r in (10, 36, 90)])
+    # Es una mancha suave: a la mitad del tamaño se ve igual y pesa la cuarta parte.
+    return borrosa.resize((amplia.width // 2, amplia.height // 2), Image.Resampling.BILINEAR)
 
 
 def calcular_campo(zonas: dict, cols: int = 64, filas: int = 96) -> dict:
@@ -155,7 +175,7 @@ def componer(carpeta: Path, zonas: dict) -> list[Path]:
         if not ruta.exists():
             raise FileNotFoundError(f"Falta {ruta}")
         with Image.open(ruta) as abierta:
-            crudas[nombre] = abierta.convert("RGBA")
+            crudas[nombre] = limpiar(abierta)
 
     base = crudas["delgado"].resize(TAMANO, Image.Resampling.LANCZOS)
     cajas = zonas["fijas"]
@@ -171,7 +191,7 @@ def componer(carpeta: Path, zonas: dict) -> list[Path]:
         "musculoso": musculoso,
         "pelo": _con_alfa(a, pelo),
         "ojos": _con_alfa(o, _mascara_poligono(zonas["ojos"])),
-        "silueta": _silueta(base, musculoso),
+        "silueta": _silueta(base),
     }
 
     final = carpeta / "final"

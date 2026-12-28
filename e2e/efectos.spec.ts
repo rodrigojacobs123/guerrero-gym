@@ -10,18 +10,28 @@ declare global {
   }
 }
 
-async function azul(page: Page, dato: string) {
-  return page.evaluate(async (dato) => {
+async function azul(page: Page, dato: string, caja?: Caja) {
+  return page.evaluate(async ({ dato, caja }) => {
     const bytes = Uint8Array.from(atob(dato), (c) => c.charCodeAt(0))
     const mapa = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
     const lienzo = new OffscreenCanvas(mapa.width, mapa.height)
     const ctx = lienzo.getContext('2d')!
     ctx.drawImage(mapa, 0, 0)
-    const { data } = ctx.getImageData(0, 0, mapa.width, mapa.height)
+    const k = mapa.width / document.querySelector('canvas')!.clientWidth
+    const marco = window.guerrero!.encuadre()
+    const [x0, y0, x1, y1] = caja
+      ? [
+          (marco.x + caja[0] * marco.ancho) * k,
+          (marco.y + caja[1] * marco.alto) * k,
+          (marco.x + caja[2] * marco.ancho) * k,
+          (marco.y + caja[3] * marco.alto) * k,
+        ].map(Math.round)
+      : [0, 0, mapa.width, mapa.height]
+    const { data } = ctx.getImageData(x0, y0, x1 - x0, y1 - y0)
     let suma = 0
     for (let i = 0; i < data.length; i += 4) suma += Math.max(0, data[i + 2] - data[i])
     return suma / (data.length / 4)
-  }, dato)
+  }, { dato, caja })
 }
 
 test('más intensidad da más luz azul', async ({ page }) => {
@@ -110,4 +120,28 @@ test('el aura no destiñe el cuerpo', async ({ page }) => {
     return foto(page)
   }
   expect(await cambios(page, await conAura(0), await conAura(1), PIERNA)).toBeLessThan(0.1)
+})
+
+test('el aura crece junto con el músculo', async ({ page }) => {
+  await abrir(page)
+  await congelar(page)
+  const FUERA_DEL_HOMBRO: Caja = [0.765, 0.23, 0.79, 0.28]
+  const luz = (nivel: number) =>
+    page
+      .evaluate((n) => {
+        window.guerrero!.fijarMovimientoReducido(true)
+        window.guerrero!.fijarAura(0.3)
+        window.guerrero!.fijarNiveles({ hombros: n }, 0)
+      }, nivel)
+      .then(() => foto(page))
+      .then((f) => azul(page, f, FUERA_DEL_HOMBRO))
+  expect(await luz(5)).toBeGreaterThan((await luz(0)) * 1.3)
+})
+
+test('el guerrero completo cabe con aire arriba', async ({ page }) => {
+  await abrir(page)
+  const { y, alto } = await page.evaluate(() => window.guerrero!.encuadre())
+  const lienzo = (await page.locator('canvas').boundingBox())!
+  expect(y).toBeGreaterThanOrEqual(lienzo.height * 0.02)
+  expect(y + alto).toBeLessThanOrEqual(lienzo.height)
 })

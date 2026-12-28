@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { calcularMezcla, crearRejilla, uvMusculoso } from './malla'
+import { calcularMezcla, conMargen, crearRejilla, MARGEN, uvMusculoso } from './malla'
 import type { Campo, DatosZonas, Punto } from './tipos'
 
 const cuadro = (x0: number, y0: number, x1: number, y1: number): Punto[] => [
@@ -76,11 +76,38 @@ test('el borde de una zona baja suave hasta cero', () => {
   const en = (x: number) => m.mezcla[60 * 201 + Math.round(x * 200)]
   expect(en(0.31)).toBeLessThan(1)
   expect(en(0.32)).toBeLessThan(en(0.31))
-  expect(en(0.36)).toBe(0)
+  expect(en(0.41)).toBe(0)
 })
 
 test('niveles inválidos se acotan', () => {
   expect(calcularMezcla(rejilla, DATOS, { hombros: 9 }).mezcla[centroHombro]).toBeCloseTo(1)
   expect(calcularMezcla(rejilla, DATOS, { hombros: -2 }).mezcla[centroHombro]).toBe(0)
   expect(calcularMezcla(rejilla, DATOS, { hombros: NaN }).mezcla[centroHombro]).toBe(0)
+})
+
+test('el margen del aura solo mueve la orilla', () => {
+  const { posiciones } = calcularMezcla(rejilla, DATOS, { hombros: 5 })
+  const amplia = conMargen(rejilla, posiciones)
+  expect(amplia[0]).toBeCloseTo(-MARGEN)
+  expect(amplia[21 * 21 * 2 - 1]).toBeCloseTo(1 + MARGEN)
+  expect(punto(amplia, centroHombro)).toEqual(punto(posiciones, centroHombro))
+})
+
+test('la malla no se dobla sobre sí misma con el músculo al máximo', () => {
+  const fina = crearRejilla(100, 100)
+  const corrido = { cols: 100, filas: 100, datos: Array.from({ length: 101 * 101 }, () => [-0.05, 0]).flat() }
+  const { posiciones: p } = calcularMezcla(fina, { ...DATOS, campo: corrido }, { hombros: 5, espalda: 5 })
+  let volteados = 0
+  for (let i = 0; i < fina.indices.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => fina.indices[i + k] * 2)
+    if ((p[b] - p[a]) * (p[c + 1] - p[a + 1]) - (p[c] - p[a]) * (p[b + 1] - p[a + 1]) <= 0) volteados++
+  }
+  expect(volteados).toBe(0)
+})
+
+test('la cabeza no cambia aunque una zona quede pegada a ella', () => {
+  const pegada = { ...DATOS, zonas: { hombros: [cuadro(0.3, 0.12, 0.42, 0.3)] } }
+  const m = calcularMezcla(rejilla, pegada, { hombros: 5 })
+  expect(m.mezcla[vertice(0.45, 0.1)]).toBe(0)
+  expect(m.mezcla[vertice(0.35, 0.25)]).toBeCloseTo(1)
 })
