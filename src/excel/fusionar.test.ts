@@ -8,6 +8,7 @@ const carga = (exportado: string, dias: Record<Fecha, number[]>): Carga =>
   ({ exportado, series: Object.entries(dias).flatMap(([fecha, reps]) => reps.map((r) => serie(fecha, 60, r))) })
 const marcar = (...fechas: Fecha[]): Marca[] => fechas.map((fecha) => ({ fecha, creadaEl: fecha, origen: 'boton' }))
 const uno = carga('2027-01-10T20:00:00', { '2027-01-04': [10, 10], '2027-01-06': [8] })
+const luego = new Date('2027-01-20T18:00:00Z')
 const guardado = fusionar(HISTORIAL_VACIO, uno).historial
 
 test('cargar dos veces no cambia nada y conserva series idénticas', () => {
@@ -44,7 +45,7 @@ test('un día que desaparece se conserva hasta que el usuario lo borre', () => {
   const f = fusionar(guardado, carga('2027-01-17T20:00:00', { '2027-01-04': [10, 10] }))
   expect(f.ausentes).toEqual(['2027-01-06'])
   expect(Object.keys(f.historial.dias)).toHaveLength(2)
-  expect(Object.keys(borrarDias(f.historial, f.ausentes).dias)).toEqual(['2027-01-04'])
+  expect(Object.keys(borrarDias(f.historial, f.ausentes, luego).dias)).toEqual(['2027-01-04'])
 })
 
 // En MacroFactor se movió el entrenamiento del día 5 al 6 entre un export y otro.
@@ -61,7 +62,7 @@ test('un día que el export más reciente ya no trae se pregunta igual en cualqu
 })
 
 test('un día borrado no regresa con un export viejo, pero sí con uno más nuevo que lo traiga', () => {
-  const borrado = borrarDias(enOrden(antesDeMover, despuesDeMover).historial, ['2027-01-05'])
+  const borrado = borrarDias(enOrden(antesDeMover, despuesDeMover).historial, ['2027-01-05'], luego)
   const otraVez = fusionar(borrado, antesDeMover)
   expect(otraVez).toMatchObject({ nuevos: [], ausentes: [] })
   expect(Object.keys(otraVez.historial.dias)).toEqual(['2027-01-04', '2027-01-06'])
@@ -69,7 +70,7 @@ test('un día borrado no regresa con un export viejo, pero sí con uno más nuev
 })
 
 test('un día que el usuario decidió conservar no se vuelve a preguntar', () => {
-  const conservado = conservarDias(enOrden(antesDeMover, despuesDeMover).historial, ['2027-01-05'])
+  const conservado = conservarDias(enOrden(antesDeMover, despuesDeMover).historial, ['2027-01-05'], luego)
   const f = fusionar(conservado, carga('2027-01-12T20:00:00', { '2027-01-04': [10], '2027-01-06': [8] }))
   expect(f.ausentes).toEqual([])
   expect(Object.keys(f.historial.dias)).toContain('2027-01-05')
@@ -84,4 +85,11 @@ test('avisa a los 21 días del último export y propone los días sin marcar', (
   expect([debeExportar(historial, '2027-01-30'), debeExportar(historial, '2027-01-31')]).toEqual([false, true])
   expect(debeExportar(HISTORIAL_VACIO, '2027-01-31')).toBe(false)
   expect(diasSinMarcar(historial, marcar('2027-01-04'))).toEqual(['2027-01-06'])
+})
+
+test('cada decisión guarda cuándo se tomó, siempre después de la anterior', () => {
+  const primera = borrarDias(guardado, ['2027-01-04'], luego)
+  expect(primera.decisiones['2027-01-04']).toMatchObject({ accion: 'borrar', cambiada: luego.toISOString() })
+  const segunda = conservarDias(primera, ['2027-01-04'], luego)
+  expect(segunda.decisiones['2027-01-04'].cambiada > luego.toISOString()).toBe(true)
 })

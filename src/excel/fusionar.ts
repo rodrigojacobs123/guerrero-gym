@@ -1,5 +1,5 @@
 import { REGLAS, type Reglas } from '../reglas/config.ts'
-import { diasEntre } from '../reglas/fechas.ts'
+import { diasEntre, instante } from '../reglas/fechas.ts'
 import type { Fecha, Marca, Serie } from '../reglas/tipos.ts'
 import type { Carga } from './leer.ts'
 
@@ -10,8 +10,11 @@ export type Historial = {
   /** Qué días cubre cada archivo cargado, del más viejo al más reciente. */
   exports: { desde: Fecha; exportado: string }[]
   /** Lo que el usuario decidió sobre días que desaparecieron de MacroFactor. */
-  decisiones: Record<Fecha, { accion: 'borrar' | 'conservar'; momento: string }>
+  decisiones: Record<Fecha, Decision>
 }
+
+/** momento: último export que se conocía al decidir. cambiada: cuándo se decidió. */
+export type Decision = { accion: 'borrar' | 'conservar'; momento: string; cambiada: string }
 
 export type Fusion = {
   historial: Historial
@@ -67,20 +70,22 @@ export function fusionar(historial: Historial, { series, exportado }: Carga): Fu
   return { historial: resultado, nuevos: nuevos.filter((f) => !ausentes.includes(f)), cambiados, conservados, ausentes }
 }
 
-function decidir(historial: Historial, fechas: Fecha[], accion: 'borrar' | 'conservar'): Historial {
-  const nuevas = Object.fromEntries(fechas.map((fecha) => [fecha, { accion, momento: ultimoExport(historial) }]))
+function decidir(historial: Historial, fechas: Fecha[], accion: Decision['accion'], ahora: Date): Historial {
+  const nuevas = Object.fromEntries(fechas.map((fecha) => [fecha, {
+    accion, momento: ultimoExport(historial), cambiada: instante(ahora, historial.decisiones[fecha]?.cambiada),
+  }]))
   return { ...historial, decisiones: { ...historial.decisiones, ...nuevas } }
 }
 
 /** Quita esos días. Un export viejo no los regresa; uno más reciente que los traiga, sí. */
-export function borrarDias(historial: Historial, fechas: Fecha[]): Historial {
+export function borrarDias(historial: Historial, fechas: Fecha[], ahora: Date): Historial {
   const dias = Object.fromEntries(Object.entries(historial.dias).filter(([fecha]) => !fechas.includes(fecha)))
-  return decidir({ ...historial, dias }, fechas, 'borrar')
+  return decidir({ ...historial, dias }, fechas, 'borrar', ahora)
 }
 
 /** Deja esos días aunque MacroFactor ya no los traiga, y no vuelve a preguntar. */
-export function conservarDias(historial: Historial, fechas: Fecha[]): Historial {
-  return decidir(historial, fechas, 'conservar')
+export function conservarDias(historial: Historial, fechas: Fecha[], ahora: Date): Historial {
+  return decidir(historial, fechas, 'conservar', ahora)
 }
 
 export function seriesDe(historial: Historial): Serie[] {

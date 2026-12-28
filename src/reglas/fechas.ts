@@ -25,3 +25,8 @@ export function lunesDe(fecha: Fecha): Fecha {
   const diaDeLaSemana = new Date(aUTC(fecha)).getUTCDay() // 0 es domingo
   return sumarDias(fecha, -((diaDeLaSemana + 6) % 7))
 }
+
+/** Momento de un cambio, en UTC. Siempre posterior al anterior, aunque el reloj del teléfono vaya atrasado. */
+export function instante(ahora: Date, anterior?: string): string {
+  return new Date(Math.max(ahora.getTime(), anterior ? Date.parse(anterior) + 1 : 0)).toISOString()
+}

@@ -1,0 +1,72 @@
+import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { VACIO, type Guardado } from './tipos.ts'
+
+export interface Almacen {
+  leer(): Promise<Guardado>
+  /** Lee y escribe en una sola transacción: dos cambios a la vez no se pisan. */
+  cambiar(cambio: (g: Guardado) => Guardado): Promise<Guardado>
+  leerToken(): Promise<string | null>
+  guardarToken(token: string | null): Promise<void>
+  leerArte(ruta: string): Promise<{ sha: string; archivo: Blob } | null>
+  guardarArte(ruta: string, sha: string, archivo: Blob): Promise<void>
+}
+
+interface Esquema extends DBSchema {
+  datos: { key: 'guardado'; value: Guardado }
+  secreto: { key: 'token'; value: string }
+  arte: { key: string; value: { sha: string; tipo: string; bytes: ArrayBuffer } }
+}
+
+export async function abrirAlmacen(nombre = 'guerrero'): Promise<Almacen> {
+  const conectar = () => openDB<Esquema>(nombre, 1, {
+    upgrade(bd) {
+      bd.createObjectStore('datos')
+      bd.createObjectStore('secreto')
+      bd.createObjectStore('arte')
+    },
+  })
+  let conexion = conectar()
+  await conexion
+
+  /** iOS puede cerrar la base cuando la app queda en segundo plano; entonces se reabre y se repite. */
+  async function usar<T>(tarea: (bd: IDBPDatabase<Esquema>) => Promise<T>): Promise<T> {
+    try {
+      return await tarea(await conexion)
+    } catch (e) {
+      if (!(e instanceof DOMException) || !['InvalidStateError', 'UnknownError'].includes(e.name)) throw e
+      conexion = conectar()
+      return tarea(await conexion)
+    }
+  }
+
+  return {
+    leer: () => usar(async (bd) => (await bd.get('datos', 'guardado')) ?? VACIO),
+    cambiar: (cambio) => usar(async (bd) => {
+      const tx = bd.transaction('datos', 'readwrite')
+      try {
+        const antes = (await tx.store.get('guardado')) ?? VACIO
+        const despues = cambio(antes)
+        if (despues !== antes) await tx.store.put(despues, 'guardado')
+        await tx.done
+        return despues
+      } catch (e) {
+        tx.done.catch(() => {})
+        try { tx.abort() } catch { /* ya había terminado */ }
+        throw e
+      }
+    }),
+    leerToken: () => usar(async (bd) => (await bd.get('secreto', 'token')) ?? null),
+    guardarToken: (token) => usar(async (bd) => {
+      if (token === null) await bd.delete('secreto', 'token')
+      else await bd.put('secreto', token, 'token')
+    }),
+    leerArte: (ruta) => usar(async (bd) => {
+      const guardado = await bd.get('arte', ruta)
+      return guardado ? { sha: guardado.sha, archivo: new Blob([guardado.bytes], { type: guardado.tipo }) } : null
+    }),
+    guardarArte: async (ruta, sha, archivo) => {
+      const bytes = await archivo.arrayBuffer()
+      await usar((bd) => bd.put('arte', { sha, tipo: archivo.type, bytes }, ruta))
+    },
+  }
+}
