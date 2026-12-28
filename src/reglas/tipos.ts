@@ -55,6 +55,8 @@ export type MusculoZona = {
   nivelGanado: number
   /** La mayor alcanzada, como fracción (0.03 es 3 %). null si aún no se puede calcular. */
   mejora: number | null
+  /** La mejora alcanzada en cada fecha con entrenamiento, desde que hay base. Nunca baja. */
+  historia: { fecha: Fecha; mejora: number }[]
   ejercicios: { ejercicio: string; sesiones: number; mejora: number | null }[]
   /** El último día que se entrenó la zona, todo pasó de 15 reps: así su nivel no puede subir. */
   repsAltas: boolean

@@ -16,6 +16,8 @@ const con = (opciones: Intl.DateTimeFormatOptions) => {
 export const diaSemana = con({ weekday: 'long' })
 /** 4 de enero */
 export const diaYMes = con({ day: 'numeric', month: 'long' })
+/** 4 ene */
+export const diaCorto = con({ day: 'numeric', month: 'short' })
 /** enero de 2027 */
 export const mesYAnio = con({ month: 'long', year: 'numeric' })
 /** lunes 4 de enero */

@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { BarraInferior, type Pestana } from '../componentes/BarraInferior'
+import { Ajustes } from '../pantallas/Ajustes'
 import { Calendario } from '../pantallas/Calendario'
 import { Inicio } from '../pantallas/Inicio'
 import '../pantallas/Pantalla.css'
+import { Records } from '../pantallas/Records'
 import { Subir } from '../pantallas/Subir'
 import './App.css'
 import { ContextoGuerrero, iniciarGuerrero } from './usarGuerrero'
@@ -21,7 +23,9 @@ export function App() {
         <div className="escritorio">
           <Inicio activa={pantalla === 'inicio'} irA={setPantalla} />
           {pantalla === 'calendario' && <Calendario />}
+          {pantalla === 'records' && <Records irASubir={() => setPantalla('subir')} />}
           {pantalla === 'subir' && <Subir />}
+          {pantalla === 'ajustes' && <Ajustes />}
         </div>
         <BarraInferior actual={pantalla === 'ajustes' ? null : pantalla} alCambiar={setPantalla} />
       </main>

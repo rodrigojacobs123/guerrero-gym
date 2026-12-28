@@ -26,6 +26,7 @@ function musculoDeZona(sesiones: Sesion[], reglas: Reglas): MusculoZona {
 
   // Se revisa cada fecha y se guarda el máximo: entrenar peor o probar algo nuevo no quita nivel.
   let mejora: number | null = null
+  const historia: MusculoZona['historia'] = []
   for (const fecha of new Set(sesiones.map((s) => s.fecha))) {
     const mejores = [...porEjercicio.values()]
       .map((medidas) => mejoraHasta(medidas, fecha, reglas))
@@ -34,6 +35,7 @@ function musculoDeZona(sesiones: Sesion[], reglas: Reglas): MusculoZona {
       .slice(0, reglas.ejerciciosPorZona)
     if (mejores.length === 0) continue
     mejora = Math.max(mejora ?? 0, mejores.reduce((a, b) => a + b, 0) / mejores.length)
+    historia.push({ fecha, mejora })
   }
 
   const ultima = sesiones.at(-1)?.fecha
@@ -41,6 +43,7 @@ function musculoDeZona(sesiones: Sesion[], reglas: Reglas): MusculoZona {
   return {
     nivelGanado: reglas.mejorasPorNivel.filter((minimo) => (mejora ?? 0) >= minimo - MARGEN).length,
     mejora,
+    historia,
     ejercicios: [...porEjercicio].map(([ejercicio, medidas]) => ({
       ejercicio, sesiones: medidas.length, mejora: mejoraHasta(medidas, ultima!, reglas),
     })),

@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { NOMBRE_ZONA } from '../app/textos'
 import { ZONAS, type Zona } from '../reglas/tipos'
+import './ElegirZona.css'
 
 const SIN_ZONA = 'ninguna'
 type Props = { ejercicio: string; valor: Zona | null | undefined; alElegir: (zona: Zona | null) => void }

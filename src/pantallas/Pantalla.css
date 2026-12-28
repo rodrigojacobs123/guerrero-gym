@@ -73,3 +73,10 @@
   color: var(--hueso);
   font-weight: 600;
 }
+
+.pantalla .nota {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--rayo);
+  background: #101a36;
+}

@@ -1,0 +1,75 @@
+.records .zonas,
+.records .lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.records .zonas > li {
+  border-bottom: 1px solid var(--acero);
+}
+
+.records .zonas button {
+  display: grid;
+  grid-template-columns: 1fr 120px 70px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hueso);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.records .niveles {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.records .niveles i {
+  height: 14px;
+  transform: skewX(-12deg);
+  background: var(--acero);
+}
+
+.records .niveles i[data-nivel='visible'] {
+  background: var(--oro);
+}
+
+/* Ganado, pero lo tapan las semanas incumplidas. */
+.records .niveles i[data-nivel='restado'] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--oro);
+}
+
+.records .avance {
+  color: var(--bruma);
+  font-size: 17px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.records .detalle {
+  padding-bottom: 12px;
+}
+
+.records h3 {
+  margin: 20px 0 4px;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.records .lista li {
+  padding: 4px 0;
+}
+
+.records .principal {
+  margin-top: 16px;
+}

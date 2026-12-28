@@ -1,0 +1,82 @@
+.grafica {
+  margin-top: 14px;
+}
+
+.grafica .lectura {
+  margin: 0 0 4px;
+}
+
+.grafica .lectura strong {
+  margin-right: 6px;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.grafica .lectura span {
+  color: var(--bruma);
+}
+
+/* Arrastrar de lado lee puntos; hacia arriba y abajo sigue moviendo la pantalla. */
+.grafica [role='slider'] {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.grafica svg {
+  display: block;
+  width: 100%;
+}
+
+.grafica .guia {
+  stroke: var(--acero);
+}
+
+.grafica .mira {
+  stroke: var(--bruma);
+}
+
+.grafica polyline {
+  fill: none;
+  stroke: var(--oro);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.grafica circle {
+  fill: var(--oro);
+  stroke: var(--noche);
+  stroke-width: 2;
+}
+
+.grafica text {
+  fill: var(--bruma);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pantalla summary {
+  min-height: 48px;
+  align-content: center;
+  color: var(--bruma);
+  cursor: pointer;
+}
+
+.grafica table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.grafica th,
+.grafica td {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--acero);
+  font-weight: 500;
+  text-align: left;
+}
+
+.grafica td {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

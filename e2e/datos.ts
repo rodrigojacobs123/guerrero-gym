@@ -1,0 +1,29 @@
+import { asignarZona, confirmarDiasPrevios } from '../src/datos/acciones.ts'
+import type { Guardado } from '../src/datos/tipos.ts'
+import { fusionar } from '../src/excel/fusionar.ts'
+import { serie } from '../src/reglas/ayudas-pruebas.ts'
+import { conDias, enMexico } from './app.ts'
+
+const PRESS = 'Press de prueba'
+const de = (ejercicio: string) => ({ ejercicio })
+
+/** Un mes inventado con avance en pecho, dominadas sin peso y antebrazo con reps altas. */
+export function mesInventado(): Guardado {
+  const ahora = enMexico('2027-01-18')
+  let g = conDias('2026-12-28', '2026-12-29', '2026-12-30', '2027-01-01', '2027-01-02', '2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-11', '2027-01-12')
+  g = asignarZona(g, PRESS, 'pecho', ahora)
+  g = asignarZona(g, 'Aperturas inventadas', 'pecho', ahora)
+  g = asignarZona(g, 'Curl de muñeca inventado', 'antebrazo', ahora)
+  g = { ...g, zonas: { ...g.zonas, 'Barra inventada': { zona: 'espalda', soloRecords: true, cambiada: ahora.toISOString() } } }
+  const { historial } = fusionar(g.historial, {
+    exportado: '2027-01-17T20:00:00',
+    series: [
+      ...(['2026-12-20', '2026-12-22', '2026-12-24'] as const).map((f) => serie(f, 60, 8)),
+      serie('2026-12-28', 61, 8), serie('2027-01-02', 62.5, 8), serie('2027-01-05', 62.5, 9), serie('2027-01-08', 65, 8), serie('2027-01-12', 67.5, 8),
+      serie('2027-01-12', 20, 10, de('Aperturas inventadas')),
+      serie('2027-01-05', null, 6, de('Barra inventada')), serie('2027-01-12', null, 8, de('Barra inventada')),
+      serie('2027-01-12', 10, 20, de('Curl de muñeca inventado')),
+    ],
+  })
+  return confirmarDiasPrevios({ ...g, historial }, [], ahora)
+}

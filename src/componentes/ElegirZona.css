@@ -1,0 +1,17 @@
+.elegir-zona {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0;
+}
+
+.elegir-zona select {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1.5px solid #3a4a7d;
+  border-radius: 6px;
+  background: var(--noche);
+  color: var(--hueso);
+  font: inherit;
+  font-size: 18px;
+}

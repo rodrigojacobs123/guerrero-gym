@@ -15,6 +15,10 @@ export type Sincro = {
   fase: 'sin token' | 'al día' | 'pendiente' | 'sincronizando' | Problema
   mensaje?: string
   ahora(): Promise<void>
+  /** Prueba el token sincronizando y solo entonces lo guarda. Si falla, lanza ErrorDeGitHub. */
+  conectar(token: string): Promise<void>
+  /** Olvida el token. Los datos se quedan en el teléfono. */
+  desconectar(): Promise<void>
 }
 
 export type AppGuerrero = {
@@ -120,6 +124,26 @@ export function iniciarGuerrero(): { app: AppGuerrero | null; error: string } {
     espera.current = setTimeout(() => void sincronizarAhora(), ESPERA_PARA_SUBIR)
   }, [almacen, sincronizarAhora])
 
+  const conectar = useCallback(async (token: string) => {
+    if (!almacen) return
+    await enCurso.current
+    try {
+      await sincronizar(almacen, crearRepo(token))
+    } finally {
+      setGuardado(await almacen.leer())
+    }
+    await almacen.guardarToken(token)
+    await sincronizarAhora()
+  }, [almacen, sincronizarAhora])
+
+  const desconectar = useCallback(async () => {
+    if (!almacen) return
+    clearTimeout(espera.current)
+    await enCurso.current
+    await almacen.guardarToken(null)
+    setFase({ fase: 'sin token' })
+  }, [almacen])
+
   const estado = useMemo(
     () => guardado && calcularEstado(acciones.aDatos(guardado), new Date()),
     [guardado, hoy],
@@ -134,8 +158,8 @@ export function iniciarGuerrero(): { app: AppGuerrero | null; error: string } {
       return aplicar((g) => acciones.marcar(g, fechaMexico(ahora), ahora))
     },
     deshacer: (fecha: Fecha) => aplicar((g) => acciones.deshacer(g, fecha, new Date())),
-    sincro: { ...fase, ahora: sincronizarAhora },
-  }, [almacen, guardado, estado, hoy, aplicar, fase, sincronizarAhora])
+    sincro: { ...fase, ahora: sincronizarAhora, conectar, desconectar },
+  }, [almacen, guardado, estado, hoy, aplicar, fase, sincronizarAhora, conectar, desconectar])
 
   return { app, error }
 }
