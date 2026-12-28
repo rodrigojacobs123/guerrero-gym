@@ -1,6 +1,6 @@
 """Precios de OpenAI, registro de lo gastado y topes que detienen el script.
 
-Precios de la documentación oficial, revisados el 27 de diciembre de 2026.
+Precios de la documentación oficial, revisados el 28 de diciembre de 2026.
 """
 
 import csv
