@@ -1,0 +1,22 @@
+.guia-instalar ol {
+  margin: 28px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guia-instalar li {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--acero);
+  font-size: 19px;
+}
+
+.guia-instalar li svg {
+  width: 34px;
+  height: 34px;
+  margin: auto;
+  color: var(--oro);
+}

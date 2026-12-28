@@ -8,10 +8,12 @@ const REGLAS = [
   /\.(xlsx|xlsm|xls|csv|numbers)$/i,
   /\.(heic|heif|png|jpe?g|webp|gif|avif|tiff?|dng|mov|mp4|m4v)$/i,
 ]
+/** Un rayo dibujado con código, sin la cara de nadie. Son las únicas imágenes que se publican. */
+const ICONO_PUBLICO = /^public\/icono-(180|192|512)\.png$/
 const LLAVES = [/\bsk-[\w-]{20,}/, /\bgithub_pat_\w{20,}/, /\bgh[pousr]_\w{20,}/]
 
 export function archivosProhibidos(rutas) {
-  return rutas.filter((ruta) => REGLAS.some((regla) => regla.test(ruta)))
+  return rutas.filter((ruta) => !ICONO_PUBLICO.test(ruta) && REGLAS.some((regla) => regla.test(ruta)))
 }
 
 export function tieneLlave(ruta, contenido) {

@@ -15,7 +15,7 @@ type Opciones = { ahora?: Date; datos?: Guardado; arte?: boolean; arteReal?: boo
  * Con la Mac bloqueada, WebKit no entrega toques a ninguna página. Con PANTALLA_BLOQUEADA=1 se simulan por código:
  * prueba la lógica en Safari, pero no que algo tape el botón. Antes de entregar hay que repetir sin esta variable.
  */
-function simularToques(page: Page) {
+export function simularToques(page: Page) {
   if (!process.env.PANTALLA_BLOQUEADA || page.context().browser()?.browserType().name() !== 'webkit') return
   Object.getPrototypeOf(page.locator('body')).click = function (this: Locator) {
     return this.dispatchEvent('click')

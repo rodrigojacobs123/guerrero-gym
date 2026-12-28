@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { AvisoVersion } from '../componentes/AvisoVersion'
 import { BarraInferior, type Pestana } from '../componentes/BarraInferior'
+import { faltaInstalar, GuiaInstalar } from '../componentes/GuiaInstalar'
 import { Ajustes } from '../pantallas/Ajustes'
 import { Calendario } from '../pantallas/Calendario'
 import { Inicio } from '../pantallas/Inicio'
@@ -14,6 +16,8 @@ type Pantalla = Pestana | 'ajustes'
 export function App() {
   const { app, error } = iniciarGuerrero()
   const [pantalla, setPantalla] = useState<Pantalla>('inicio')
+  const [conGuia, setConGuia] = useState(faltaInstalar)
+  if (conGuia) return <GuiaInstalar alSeguir={() => setConGuia(false)} />
   if (error) return <p className="falla" role="alert">{error}</p>
   if (!app) return null
   return (
@@ -27,6 +31,7 @@ export function App() {
           {pantalla === 'subir' && <Subir />}
           {pantalla === 'ajustes' && <Ajustes />}
         </div>
+        <AvisoVersion />
         <BarraInferior actual={pantalla === 'ajustes' ? null : pantalla} alCambiar={setPantalla} />
       </main>
     </ContextoGuerrero>

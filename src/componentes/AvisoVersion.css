@@ -1,0 +1,23 @@
+.version {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 20px;
+  background: #101a36;
+  font-size: 18px;
+}
+
+.version p {
+  margin: 0;
+}
+
+.version button {
+  min-height: 48px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--oro);
+  font: inherit;
+  font-weight: 700;
+}

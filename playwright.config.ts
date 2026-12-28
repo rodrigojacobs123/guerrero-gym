@@ -7,6 +7,7 @@ const iphone = { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, ha
 
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: 'publicada/**',
   timeout: 60_000,
   // Un solo servidor para los dos navegadores: Vite no deja abrir varios del mismo proyecto.
   workers: 4,

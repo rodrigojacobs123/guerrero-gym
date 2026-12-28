@@ -4,6 +4,8 @@ const TRAZOS = {
   records: 'M4 20V4M4 20h16M7.5 15.5l4-4.5 3 2.5L20 7',
   subir: 'M12 15.5V4M7 8.5 12 4l5 4.5M4 15v5h16v-5',
   ajustes: 'M4 7h9M18 7h2M4 17h2M11 17h9M13 4.5h5v5h-5zM6 14.5h5v5H6z',
+  compartir: 'M12 15V3M8 6.5 12 3l4 3.5M8.5 10H5.5v11h13V10h-3',
+  agregar: 'M4 4h16v16H4zM12 8v8M8 12h8',
   cerrar: 'M5 5l14 14M19 5 5 19',
   anterior: 'M15 4l-8 8 8 8',
   siguiente: 'M9 4l8 8-8 8',

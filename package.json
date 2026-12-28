@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "e2e": "playwright test",
+    "e2e:publicada": "npm run build && playwright test -c playwright.publicada.config.ts",
     "resumen": "node scripts/resumen.ts"
   },
   "dependencies": {

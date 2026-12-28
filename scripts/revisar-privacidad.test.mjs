@@ -10,6 +10,13 @@ test('bloquea lo privado y deja pasar el código', () => {
   ).toEqual(['.env', 'privado/foto/cara.jpg', 'docs/x.md', 'datos/Mi.XLSX', 'src/foto.HEIC', 'public/cara.png'])
 })
 
+test('los tres iconos públicos son la única excepción', () => {
+  expect(archivosProhibidos([
+    'public/icono-180.png', 'public/icono-192.png', 'public/icono-512.png',
+    'public/icono-1024.png', 'public/icono-180.jpg', 'src/icono-180.png', 'x/public/icono-180.png', 'public/icono-180.png.png',
+  ])).toEqual(['public/icono-1024.png', 'public/icono-180.jpg', 'src/icono-180.png', 'x/public/icono-180.png', 'public/icono-180.png.png'])
+})
+
 test('bloquea variantes del archivo de la llave', () => {
   expect(archivosProhibidos(['.env.local', 'arte/.env'])).toEqual(['.env.local', 'arte/.env'])
 })

@@ -4,7 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["node", "vite/client"],
+    "types": ["node", "vite/client", "vite-plugin-pwa/react"],
     "jsx": "react-jsx",
     "strict": true,
     "noUnusedLocals": true,
@@ -13,5 +13,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "vite", "e2e", "scripts/**/*.ts", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "vite", "e2e", "scripts/**/*.ts", "vite.config.ts", "playwright.config.ts", "playwright.publicada.config.ts"]
 }
