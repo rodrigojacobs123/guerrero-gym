@@ -1,15 +1,20 @@
 import type { Almacen } from './almacen.ts'
 import { esArchivoDeDatos, juntar, MES_VACIO, repartir } from './archivos.ts'
-import { Conflicto, ErrorDeGitHub, type Repo } from './github.ts'
+import { Conflicto, ErrorDeGitHub, REPO_DE_DATOS, type Repo } from './github.ts'
 import { VACIO, type Guardado } from './tipos.ts'
 import { comoTexto, unir } from './unir.ts'
 
 const INTENTOS = 3
+const CONEXION = 'datos/conexion.json'
 
 const distintos = (a: Record<string, unknown>, b: Record<string, unknown>) =>
   Object.keys(a).filter((ruta) => comoTexto(a[ruta]) !== comoTexto(b[ruta])).sort()
 
-async function intentar(almacen: Almacen, repo: Repo) {
+/** Lo que el teléfono asignó a mano, menos lo que el repo ya tiene. */
+const sinZonasDelRepo = (local: Guardado, remoto: Guardado): Guardado =>
+  ({ ...local, zonas: Object.fromEntries(Object.entries(local.zonas).filter(([e]) => !Object.hasOwn(remoto.zonas, e))) })
+
+async function intentar(almacen: Almacen, repo: Repo, estreno: boolean) {
   const lista = (await repo.listar('datos')).filter((a) => esArchivoDeDatos(a.ruta))
   const leidos = await Promise.all(lista.map(async ({ ruta }) => [ruta, await repo.leer(ruta)] as const))
   const remotos = Object.fromEntries(leidos.map(([ruta, { contenido }]) => [ruta, contenido]))
@@ -25,7 +30,7 @@ async function intentar(almacen: Almacen, repo: Repo) {
   // Se une con lo último guardado: lo que se marque durante la descarga también cuenta.
   const unido = await almacen.cambiar((local) => {
     antes = local
-    const juntos = unir(local, remoto)
+    const juntos = unir(estreno ? sinZonasDelRepo(local, remoto) : local, remoto)
     return comoTexto(juntos) === comoTexto(local) ? local : juntos
   })
 
@@ -39,13 +44,30 @@ async function intentar(almacen: Almacen, repo: Repo) {
 }
 
 /** Descarga, une y sube. Si otro equipo se adelanta, vuelve a empezar con sus cambios incluidos. */
-export async function sincronizar(almacen: Almacen, repo: Repo): Promise<{ subidos: string[]; recibidos: string[] }> {
+export async function sincronizar(almacen: Almacen, repo: Repo, estreno = false): Promise<{ subidos: string[]; recibidos: string[] }> {
   for (let intento = 1; intento <= INTENTOS; intento++) {
     try {
-      return await intentar(almacen, repo)
+      return await intentar(almacen, repo, estreno)
     } catch (e) {
       if (!(e instanceof Conflicto)) throw e
     }
   }
   throw new ErrorDeGitHub('github', 'Otro equipo está guardando al mismo tiempo. Lo intentaré después.')
+}
+
+/**
+ * Prueba un token antes de guardarlo: tiene que poder leer y escribir.
+ * Si este teléfono nunca se había conectado, manda la tabla de zonas del repo sobre la elegida a mano.
+ */
+export async function conectarRepo(almacen: Almacen, repo: Repo): Promise<void> {
+  const estreno = !(await almacen.leerToken())
+  const sha = (await repo.listar('datos')).find((a) => a.ruta === CONEXION)?.sha ?? null
+  try {
+    await repo.escribir(CONEXION, { version: 1, conectado: new Date().toISOString() }, sha)
+  } catch (e) {
+    if (e instanceof ErrorDeGitHub && e.problema === 'permiso')
+      throw new ErrorDeGitHub('permiso', `El token puede leer ${REPO_DE_DATOS}, pero no guardar. En GitHub, cambia su permiso Contents a Read and write.`)
+    if (!(e instanceof Conflicto)) throw e // otro equipo se adelantó: escribir sí se puede
+  }
+  await sincronizar(almacen, repo, estreno)
 }

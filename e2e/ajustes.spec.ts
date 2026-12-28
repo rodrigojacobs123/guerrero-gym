@@ -86,3 +86,13 @@ test('si los datos del repositorio están dañados, Inicio lo señala', async ({
   await page.getByRole('button', { name: 'Inicio' }).click()
   await expect(page.getByRole('button', { name: 'Ajustes, hay un problema al sincronizar' })).toBeVisible()
 })
+
+test('un token de solo lectura se explica y no se guarda', async ({ page }) => {
+  const github = await abrir(page, VACIO)
+  const pedir = github.pedir
+  github.pedir = (async (url, o) => (o?.method === 'PUT' ? new Response('{}', { status: 403 }) : pedir(url, o))) as typeof fetch
+  await pegar(page, TOKEN_FALSO)
+  await expect(page.getByRole('alert')).toContainText('El token puede leer guerrero-gym-datos, pero no guardar.')
+  await expect(page.getByText('Todo está guardado en tu repositorio.')).toHaveCount(0)
+  await expect(page.getByText('Tus datos solo están en este teléfono.')).toBeVisible()
+})

@@ -18,7 +18,7 @@ type Paso =
   | { en: 'revisar'; cargas: Carga[]; errores: { nombre: string; mensaje: string }[] }
   | { en: 'resumen'; antes: Estado }
 
-export function Subir() {
+export function Subir({ irAAjustes }: { irAAjustes: () => void }) {
   const { guardado, estado, hoy, sincro } = usarGuerrero()
   const [paso, setPaso] = useState<Paso>({ en: 'elegir' })
   const [confirmados, setConfirmados] = useState(false)
@@ -27,6 +27,7 @@ export function Subir() {
   // Un Excel anterior al inicio no trae días que proponer: preguntar entonces gastaría la única confirmación.
   const faltanPrevios = ultimo !== undefined && ultimo >= REGLAS.inicio && hoy >= REGLAS.inicio && !guardado.cargaInicial
   const corregibles = puedeCorregirPrevios(guardado, hoy)
+  const sinConectar = sincro.fase === 'sin token' && !Object.keys(guardado.zonas).length
   const conPrevios = faltanPrevios || (corrigiendo && corregibles)
 
   const leer = async (archivos: File[]) => {
@@ -49,7 +50,7 @@ export function Subir() {
     setPaso({ en: 'revisar', cargas, errores })
   }
 
-  if (paso.en === 'revisar') return <Revisar {...paso} alCancelar={() => setPaso({ en: 'elegir' })} alGuardar={(antes) => setPaso({ en: 'resumen', antes })} />
+  if (paso.en === 'revisar') return <Revisar {...paso} alConectar={sinConectar ? irAAjustes : undefined} alCancelar={() => setPaso({ en: 'elegir' })} alGuardar={(antes) => setPaso({ en: 'resumen', antes })} />
 
   return (
     <section className="pantalla subir">
@@ -70,8 +71,11 @@ export function Subir() {
               <li>Elígelo aquí. Puedes elegir varios a la vez.</li>
             </ol>
           )}
-          {sincro.fase === 'sin token' && !Object.keys(guardado.zonas).length && (
-            <p className="nota">Conecta primero tu repositorio en Ajustes: ahí están las zonas de tus ejercicios.</p>
+          {sinConectar && (
+            <>
+              <p className="nota">Conecta primero tu repositorio: ahí están las zonas de tus ejercicios.</p>
+              <button type="button" className="secundario conectar" onClick={irAAjustes}>Conectar repositorio</button>
+            </>
           )}
           <label className="principal elegir" data-ocupado={paso.en === 'leyendo' || undefined}>
             {paso.en === 'leyendo' ? 'Leyendo…' : 'Elegir archivos'}
@@ -88,15 +92,18 @@ export function Subir() {
 type PropsRevisar = {
   cargas: Carga[]
   errores: { nombre: string; mensaje: string }[]
+  /** Solo si este teléfono aún no tiene tu tabla de zonas. */
+  alConectar?: () => void
   alCancelar: () => void
   alGuardar: (antes: Estado) => void
 }
 
-function Revisar({ cargas, errores, alCancelar, alGuardar }: PropsRevisar) {
+function Revisar({ cargas, errores, alConectar, alCancelar, alGuardar }: PropsRevisar) {
   const { guardado, estado, aplicar } = usarGuerrero()
   const [zonas, setZonas] = useState<Record<string, Zona | null>>({})
   const [decisiones, setDecisiones] = useState<Record<Fecha, Decision['accion']>>({})
   const [guardando, setGuardando] = useState(false)
+  const [aMano, setAMano] = useState(!alConectar)
   const { nuevos, cambiados, ausentes, sinZona } = useMemo(() => prepararCarga(guardado, cargas), [guardado, cargas])
   const nada = !nuevos.length && !cambiados.length && !ausentes.length && !sinZona.length
   const faltan = sinZona.filter((e) => zonas[e] === undefined).length + ausentes.filter((f) => !decisiones[f]).length
@@ -139,7 +146,16 @@ function Revisar({ cargas, errores, alCancelar, alGuardar }: PropsRevisar) {
         </>
       )}
 
-      {sinZona.length > 0 && (
+      {sinZona.length > 0 && !aMano && (
+        <>
+          <h2>Falta tu tabla de zonas</h2>
+          <p>Este teléfono no sabe qué trabaja cada ejercicio. Conecta tu repositorio para traer tu tabla y después vuelve a elegir el archivo.</p>
+          <button type="button" className="principal" onClick={alConectar}>Conectar repositorio</button>
+          <button type="button" className="secundario" onClick={() => setAMano(true)}>Elegir {plural(sinZona.length, 'zona', 'zonas')} a mano</button>
+        </>
+      )}
+
+      {sinZona.length > 0 && aMano && (
         <>
           <h2>¿Qué trabajan estos ejercicios?</h2>
           <p className="tenue">No están en tu tabla. Puedes corregirlo después en Ajustes.</p>
@@ -148,7 +164,7 @@ function Revisar({ cargas, errores, alCancelar, alGuardar }: PropsRevisar) {
       )}
 
       <div className="acciones">
-        {cargas.length > 0 && !nada && (
+        {cargas.length > 0 && !nada && (aMano || !sinZona.length) && (
           <>
             {faltan > 0 && <p className="tenue">Te falta responder {faltan}.</p>}
             <button type="button" className="principal" disabled={faltan > 0 || guardando} onClick={() => void guardar()}>Guardar cambios</button>

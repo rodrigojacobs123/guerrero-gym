@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import * as acciones from '../datos/acciones'
 import { abrirAlmacen, type Almacen } from '../datos/almacen'
 import { crearRepo, ErrorDeGitHub, type Problema } from '../datos/github'
-import { sincronizar } from '../datos/sincronizar'
+import { conectarRepo, sincronizar } from '../datos/sincronizar'
 import type { Guardado } from '../datos/tipos'
 import { calcularEstado, type Estado } from '../reglas/estado'
 import { fechaMexico } from '../reglas/fechas'
@@ -15,7 +15,7 @@ export type Sincro = {
   fase: 'sin token' | 'al día' | 'pendiente' | 'sincronizando' | Problema
   mensaje?: string
   ahora(): Promise<void>
-  /** Prueba el token sincronizando y solo entonces lo guarda. Si falla, lanza ErrorDeGitHub. */
+  /** Prueba que el token lea y escriba, y solo entonces lo guarda. Si falla, lanza ErrorDeGitHub. */
   conectar(token: string): Promise<void>
   /** Olvida el token. Los datos se quedan en el teléfono. */
   desconectar(): Promise<void>
@@ -138,7 +138,7 @@ export function iniciarGuerrero(): { app: AppGuerrero | null; error: string } {
     if (!almacen) return
     await enCurso.current
     try {
-      await sincronizar(almacen, crearRepo(token))
+      await conectarRepo(almacen, crearRepo(token))
     } finally {
       setGuardado(await almacen.leer())
     }

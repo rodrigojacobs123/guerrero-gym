@@ -112,7 +112,17 @@ test('el primer uso propone los días del Excel, deja corregirlos y solo pasa un
 
 test('sin token ni zonas, primero sugiere conectar el repositorio', async ({ page }) => {
   await abrirSubir(page, VACIO)
-  await expect(page.getByText('Conecta primero tu repositorio en Ajustes: ahí están las zonas de tus ejercicios.')).toBeVisible()
+  await expect(page.getByText('Conecta primero tu repositorio: ahí están las zonas de tus ejercicios.')).toBeVisible()
+  await elegir(page, await archivo('uno.xlsx', '2027-01-10T20:00:00', ['2027-01-05', 60, 8]))
+  await expect(page.getByRole('heading', { name: 'Falta tu tabla de zonas' })).toBeVisible()
+  await expect(page.getByLabel(PRESS)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Guardar cambios' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Elegir 1 zona a mano' }).click()
+  await page.getByLabel(PRESS).selectOption('Pecho')
+  await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Cancelar' }).click()
+  await page.getByRole('button', { name: 'Conectar repositorio' }).click()
+  await expect(page.getByLabel('Token de GitHub')).toBeVisible()
 })
 
 test('un Excel anterior al inicio no gasta la confirmación de días previos', async ({ page }) => {

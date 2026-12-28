@@ -6,7 +6,7 @@ import { aDatos, asignarZona, deshacer, marcar } from './acciones.ts'
 import { abrirAlmacen, type Almacen } from './almacen.ts'
 import { crearGitHubFalso, TOKEN_FALSO } from './github-falso.ts'
 import { crearRepo } from './github.ts'
-import { sincronizar } from './sincronizar.ts'
+import { conectarRepo, sincronizar } from './sincronizar.ts'
 import { VACIO, type Guardado } from './tipos.ts'
 
 const lunes = new Date('2027-01-04T18:00:00Z')
@@ -125,4 +125,40 @@ test('pide siempre respuestas frescas y nunca sube el token', async () => {
   expect(github.pedidos.every((p) => p.cache === 'no-store')).toBe(true)
   for (const { ruta, cuerpo } of github.pedidos) expect(ruta + cuerpo).not.toContain(TOKEN_FALSO)
   for (const bytes of github.archivos.values()) expect(new TextDecoder().decode(bytes)).not.toContain(TOKEN_FALSO)
+})
+
+const tablaDelRepo = () => github.poner('datos/zonas.json', { version: 1, zonas: {
+  'Fondos inventados': { zona: 'triceps', soloRecords: true, cambiada: '2026-12-28T10:00:00.000Z' },
+} })
+const zonasDe = async (a: Almacen) => Object.fromEntries(Object.entries((await a.leer()).zonas).map(([e, { cambiada: _, ...z }]) => [e, z]))
+const aMano = (g: Guardado) => asignarZona(asignarZona(g, 'Fondos inventados', 'hombros', lunes), 'Remo inventado', 'espalda', lunes)
+
+test('al conectar por primera vez gana la tabla del repo', async () => {
+  tablaDelRepo()
+  await telefono.cambiar(aMano)
+  await conectarRepo(telefono, repo())
+  const esperado = { 'Fondos inventados': { zona: 'triceps', soloRecords: true }, 'Remo inventado': { zona: 'espalda' } }
+  expect(await zonasDe(telefono)).toEqual(esperado)
+  const enRepo = github.ver('datos/zonas.json').zonas
+  expect([enRepo['Fondos inventados'].zona, enRepo['Remo inventado'].zona]).toEqual(['triceps', 'espalda'])
+})
+
+test('las correcciones hechas ya conectado sí ganan, también al cambiar un token vencido', async () => {
+  tablaDelRepo()
+  await conectarRepo(telefono, repo())
+  await telefono.guardarToken(TOKEN_FALSO)
+  await telefono.cambiar(aMano)
+  await conectarRepo(telefono, repo())
+  expect((await zonasDe(telefono))['Fondos inventados'].zona).toBe('hombros')
+  expect(github.ver('datos/zonas.json').zonas['Fondos inventados'].zona).toBe('hombros')
+})
+
+test('un token de solo lectura se rechaza al pegarlo, aunque no haya nada que subir', async () => {
+  tablaDelRepo()
+  const soloLee: typeof fetch = async (url, o) => (o?.method === 'PUT' ? new Response('{}', { status: 403 }) : github.pedir(url, o))
+  await expect(conectarRepo(telefono, repo(soloLee))).rejects.toMatchObject({
+    problema: 'permiso',
+    message: 'El token puede leer guerrero-gym-datos, pero no guardar. En GitHub, cambia su permiso Contents a Read and write.',
+  })
+  expect(await telefono.leer()).toEqual(VACIO)
 })

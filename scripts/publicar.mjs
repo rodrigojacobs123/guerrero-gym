@@ -25,7 +25,9 @@ const probar = async (nombre, programa, argumentos, entorno = {}) => {
 
 if (git('branch', '--show-current') !== 'main') detener('Cambia primero a la rama main.')
 if (git('status', '--porcelain')) detener('Hay cambios sin guardar en git.')
-if (process.env.PANTALLA_BLOQUEADA) detener('Desbloquea la Mac: las pruebas de Safari necesitan toques reales.')
+const bloqueada = process.platform === 'darwin'
+  && /CGSSessionScreenIsLocked<\/key>\s*<true\/>/.test(execFileSync('ioreg', ['-n', 'Root', '-d1', '-a'], { encoding: 'utf8' }))
+if (process.env.PANTALLA_BLOQUEADA || bloqueada) detener('Desbloquea la Mac: las pruebas de Safari necesitan toques reales.')
 
 console.log('Pruebas:')
 await Promise.all([

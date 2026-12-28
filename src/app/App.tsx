@@ -28,7 +28,7 @@ export function App() {
           <Inicio activa={pantalla === 'inicio'} irA={setPantalla} />
           {pantalla === 'calendario' && <Calendario />}
           {pantalla === 'records' && <Records irASubir={() => setPantalla('subir')} />}
-          {pantalla === 'subir' && <Subir />}
+          {pantalla === 'subir' && <Subir irAAjustes={() => setPantalla('ajustes')} />}
           {pantalla === 'ajustes' && <Ajustes />}
         </div>
         {app.fallo && <p className="fallo" role="alert">{app.fallo}</p>}

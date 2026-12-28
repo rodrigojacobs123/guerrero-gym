@@ -11,6 +11,10 @@
   margin: 0 0 20px;
 }
 
+.subir .conectar {
+  margin-bottom: 20px;
+}
+
 .subir .elegir {
   position: relative;
   display: grid;
