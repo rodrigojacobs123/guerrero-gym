@@ -1,16 +1,16 @@
 import gsap from 'gsap'
 import { Application, Assets, Buffer, BufferUsage, Container, Mesh, MeshGeometry, Shader, Texture } from 'pixi.js'
+import { ALTO, ANCHO, crearAura, crearFondo, crearParticulas, crearRayos, type Efecto } from './efectos'
 import { calcularMezcla, crearRejilla, uvMusculoso } from './malla'
 import { CUERPO, PELO } from './shaders'
 import type { DatosZonas, Niveles, Rejilla, Zona } from './tipos'
 
-const ANCHO = 1024
-const ALTO = 1536
 const CAPAS = ['delgado', 'musculoso', 'pelo', 'ojos', 'silueta'] as const
 type Capa = (typeof CAPAS)[number]
 
 const SEGUNDOS_POR_RESPIRO = 4
 const DURACION_PARPADEO = 0.16
+const PARTICULAS = 80
 
 export class ArteFaltante extends Error {
   constructor(readonly archivo: string) {
@@ -36,6 +36,10 @@ export class Guerrero {
   private readonly app = new Application()
   private readonly figura = new Container()
   private readonly rejilla: Rejilla
+  private readonly fondo = crearFondo()
+  private readonly rayos = crearRayos()
+  private readonly particulas = crearParticulas(PARTICULAS)
+  private efectos: Efecto[] = []
   private readonly niveles: Record<string, number> = {}
   private cuerpo!: Mesh<MeshGeometry, Shader>
   private pelo!: Mesh<MeshGeometry, Shader>
@@ -45,6 +49,8 @@ export class Guerrero {
   private proximoParpadeo?: gsap.core.Tween
   private tiempo = 0
   private cuadros = 60
+  private intensidad = 0.5
+  private conRayos = false
   private reducido = false
   private pausado = false
   private destruido = false
@@ -75,8 +81,14 @@ export class Guerrero {
 
     this.crearCuerpo(texturas)
     this.crearPelo(texturas)
-    this.figura.addChild(this.cuerpo, this.pelo)
-    this.app.stage.addChild(this.figura)
+    const trasera = crearAura(texturas.silueta, 'trasera')
+    const delantera = crearAura(texturas.silueta, 'delantera')
+    this.efectos = [trasera, delantera, this.particulas, this.rayos]
+    this.figura.addChild(
+      trasera.vista, this.cuerpo, this.pelo, delantera.vista, this.particulas.vista, this.rayos.vista,
+    )
+    this.app.stage.addChild(this.fondo.vista, this.figura)
+    this.mostrarEfectos()
 
     this.app.renderer.on('resize', this.acomodar)
     this.observador = new ResizeObserver(() => this.app.queueResize())
@@ -145,6 +157,7 @@ export class Guerrero {
   /** Los brazos no llegan a la orilla de la ilustración: se aprovecha ese margen. */
   private acomodar = () => {
     const { width, height } = this.app.screen
+    this.fondo.ajustar(width, height)
     const escala = Math.min(width / (ANCHO * 0.76), height / (ALTO * 0.98))
     this.figura.scale.set(escala)
     this.figura.position.set((width - ANCHO * escala) / 2, (height - ALTO * escala) / 2)
@@ -159,6 +172,18 @@ export class Guerrero {
     pelo.uRespiro = respiro
     pelo.uTiempo = this.tiempo
     pelo.uViento = this.reducido ? 0 : 1
+    for (const efecto of this.efectos) efecto.actualizar(this.tiempo, this.intensidad)
+  }
+
+  /** En pausa nadie dibuja solo: cada cambio se muestra al momento. */
+  private redibujar() {
+    this.actualizar()
+    if (this.pausado) this.app.render()
+  }
+
+  private mostrarEfectos() {
+    this.particulas.vista.visible = !this.reducido
+    this.rayos.vista.visible = this.conRayos && !this.reducido
   }
 
   private programarParpadeo() {
@@ -173,7 +198,7 @@ export class Guerrero {
     const m = calcularMezcla(this.rejilla, this.datos, this.niveles as Niveles)
     this.cuerpo.geometry.positions = m.posiciones
     this.mezcla.data = m.mezcla
-    if (this.pausado) this.app.render()
+    this.redibujar()
   }
 
   /** Lleva las zonas indicadas a su nivel; las demás se quedan como estaban. */
@@ -193,8 +218,24 @@ export class Guerrero {
 
   fijarMovimientoReducido(activo: boolean) {
     this.reducido = activo
-    this.actualizar()
-    if (this.pausado) this.app.render()
+    this.mostrarEfectos()
+    this.redibujar()
+  }
+
+  /** De 0 a 1. */
+  fijarAura(intensidad: number) {
+    this.intensidad = gsap.utils.clamp(0, 1, Number.isFinite(intensidad) ? intensidad : 0)
+    this.redibujar()
+  }
+
+  fijarRayos(activo: boolean) {
+    this.conRayos = activo
+    this.mostrarEfectos()
+    this.redibujar()
+  }
+
+  visibles() {
+    return { particulas: this.particulas.vista.visible, rayos: this.rayos.vista.visible }
   }
 
   /** Detiene la animación, por ejemplo cuando la app no está a la vista. */
@@ -226,6 +267,8 @@ export class Guerrero {
       malla.geometry.destroy()
       malla.shader?.destroy()
     }
+    for (const efecto of this.efectos) efecto.destruir()
     this.app.destroy({ removeView: true }, { children: true })
+    this.fondo.destruir()
   }
 }

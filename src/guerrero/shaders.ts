@@ -84,3 +84,59 @@ void main() {
   finalColor = texture(uPelo, vUV) * uColor;
 }`,
 }
+
+export const AURA = {
+  vertex: `
+in vec2 aPosition;
+in vec2 aUV;
+out vec2 vUV;
+${PROYECTAR}
+void main() {
+  gl_Position = proyectar(aPosition);
+  vUV = aUV;
+}`,
+  fragment: `
+${PRECISION}
+in vec2 vUV;
+out vec4 finalColor;
+uniform sampler2D uSilueta;
+uniform float uTiempo;
+uniform float uIntensidad;
+uniform float uFuerza;
+uniform vec3 uColorAura;
+uniform vec3 uColorNucleo;
+
+float azar(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float ruido(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(azar(i), azar(i + vec2(1.0, 0.0)), f.x),
+             mix(azar(i + vec2(0.0, 1.0)), azar(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float llamas(vec2 p) {
+  return 0.55 * ruido(p) + 0.3 * ruido(p * 2.1 + 7.0) + 0.15 * ruido(p * 4.3 + 19.0);
+}
+void main() {
+  // El ruido sube con el tiempo; estira hacia arriba el contorno del cuerpo.
+  float n = llamas(vec2(vUV.x * 13.0, vUV.y * 9.0 + uTiempo * 1.5));
+  float m = llamas(vec2(vUV.x * 6.0 + 40.0, vUV.y * 4.0 + uTiempo * 0.8));
+  vec2 lugar = vUV + vec2((m - 0.5) * 0.05, n * 0.055 * uIntensidad);
+  vec3 cerca = texture(uSilueta, lugar).rgb;
+
+  float contorno = smoothstep(0.08, 0.55, cerca.r);
+  float flama = smoothstep(0.62 - 0.45 * uIntensidad, 0.95, cerca.g + (n - 0.35) * 0.75);
+  float halo = cerca.b * (0.35 + 0.65 * m) * uIntensidad;
+  float luz = contorno * (0.35 + 0.5 * uIntensidad) + flama * uIntensidad + halo * 0.6;
+
+  // Se apaga antes de la orilla de la imagen, para no mostrar un corte recto.
+  vec2 orilla = smoothstep(vec2(0.0), vec2(0.07, 0.035), vUV) * smoothstep(vec2(0.0), vec2(0.07, 0.035), 1.0 - vUV);
+  float a = clamp(luz, 0.0, 1.0) * orilla.x * orilla.y * smoothstep(0.0, 0.12, uIntensidad) * uFuerza;
+  vec3 color = mix(uColorAura, uColorNucleo, clamp(contorno * 0.6 + flama * 0.35, 0.0, 1.0));
+  finalColor = vec4(color * a, a);
+}`,
+}

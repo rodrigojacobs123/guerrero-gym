@@ -1,0 +1,76 @@
+import { expect, test, type Page } from '@playwright/test'
+import { abrir, cambios, congelar, foto, type Caja } from './ayudas'
+
+const CUERPO: Caja = [0.42, 0.3, 0.58, 0.48]
+const TODO: Caja = [0.13, 0.01, 0.87, 0.99]
+
+declare global {
+  interface Window {
+    extension?: WEBGL_lose_context
+  }
+}
+
+async function azul(page: Page, dato: string) {
+  return page.evaluate(async (dato) => {
+    const bytes = Uint8Array.from(atob(dato), (c) => c.charCodeAt(0))
+    const mapa = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const lienzo = new OffscreenCanvas(mapa.width, mapa.height)
+    const ctx = lienzo.getContext('2d')!
+    ctx.drawImage(mapa, 0, 0)
+    const { data } = ctx.getImageData(0, 0, mapa.width, mapa.height)
+    let suma = 0
+    for (let i = 0; i < data.length; i += 4) suma += Math.max(0, data[i + 2] - data[i])
+    return suma / (data.length / 4)
+  }, dato)
+}
+
+test('más intensidad da más luz azul', async ({ page }) => {
+  await abrir(page)
+  await congelar(page)
+  const luz = async (intensidad: number) => {
+    await page.evaluate((i) => window.guerrero!.fijarAura(i), intensidad)
+    return azul(page, await foto(page))
+  }
+  const [nada, poca, mucha] = [await luz(0), await luz(0.2), await luz(1)]
+  expect(poca).toBeGreaterThan(nada + 0.5)
+  expect(mucha).toBeGreaterThan(poca * 1.5)
+})
+
+test('los rayos se ven solo si se encienden', async ({ page }) => {
+  await abrir(page)
+  await page.evaluate(() => window.guerrero!.fijarRayos(true))
+  await expect.poll(() => page.evaluate(() => window.guerrero!.visibles().rayos)).toBe(true)
+  await page.evaluate(() => window.guerrero!.fijarRayos(false))
+  expect(await page.evaluate(() => window.guerrero!.visibles().rayos)).toBe(false)
+})
+
+test('movimiento reducido quita partículas y rayos, y los devuelve', async ({ page }) => {
+  await abrir(page)
+  const ver = (reducido: boolean) =>
+    page.evaluate((r) => {
+      window.guerrero!.fijarRayos(true)
+      window.guerrero!.fijarMovimientoReducido(r)
+      return window.guerrero!.visibles()
+    }, reducido)
+  expect(await ver(true)).toEqual({ particulas: false, rayos: false })
+  expect(await ver(false)).toEqual({ particulas: true, rayos: true })
+})
+
+test('se recupera si Safari libera la gráfica', async ({ page }) => {
+  await abrir(page)
+  await page.evaluate(() => window.guerrero!.fijarMovimientoReducido(true))
+  const antes = await foto(page)
+  const mover = (accion: 'loseContext' | 'restoreContext') =>
+    page.evaluate((accion) => {
+      const gl = document.querySelector('canvas')!.getContext('webgl2')!
+      window.extension ??= gl.getExtension('WEBGL_lose_context')!
+      window.extension[accion]()
+    }, accion)
+  await mover('loseContext')
+  await page.waitForTimeout(300)
+  expect(await cambios(page, antes, await foto(page), TODO)).toBeGreaterThan(0.25)
+  await mover('restoreContext')
+  await page.waitForTimeout(800)
+  // Respira y el aura se mueve, así que no es idéntica; el cuerpo sí debe estar en su lugar.
+  expect(await cambios(page, antes, await foto(page), CUERPO)).toBeLessThan(0.12)
+})
