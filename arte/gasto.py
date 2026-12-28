@@ -4,6 +4,8 @@ Precios de la documentación oficial, revisados el 27 de diciembre de 2026.
 """
 
 import csv
+import fcntl
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -70,6 +72,26 @@ class Registro:
                     f"Tope {nombre}: llevas {gastado:.2f} USD y esto sumaría "
                     f"{estimado:.2f}. El límite es {tope:.2f} USD."
                 )
+
+    @contextmanager
+    def _candado(self):
+        """Un solo proceso a la vez consulta y anota, aunque corran varios lotes."""
+        self.ruta.parent.mkdir(parents=True, exist_ok=True)
+        with self.ruta.with_suffix(".lock").open("w") as candado:
+            fcntl.flock(candado, fcntl.LOCK_EX)
+            yield
+
+    def reservar(self, compra: tuple, usd: float) -> None:
+        """Anota el gasto antes de pedir la imagen: si algo se interrumpe, ya quedó contado."""
+        with self._candado():
+            self.autorizar(compra[0], usd)
+            self.anotar(*compra, usd)
+
+    def ajustar(self, compra: tuple, reservado: float, cobrado: float) -> None:
+        """Corrige la reserva con lo que de verdad se cobró, en un renglón aparte."""
+        fase, lote, archivo, modelo, calidad = compra
+        with self._candado():
+            self.anotar(fase, lote, f"{archivo} (ajuste)", modelo, calidad, cobrado - reservado)
 
     def anotar(self, fase, lote, archivo, modelo, calidad, usd) -> None:
         nuevo = not self.ruta.exists()

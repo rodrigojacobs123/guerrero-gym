@@ -77,19 +77,25 @@ def ejecutar_lote(lote: dict, cliente, registro: Registro, destino: Path) -> lis
     registro.autorizar(lote["fase"], por_imagen * len(pendientes))
 
     for ruta, imagen in pendientes:
-        registro.autorizar(lote["fase"], por_imagen)
         compra = (lote["fase"], lote["nombre"], ruta.name, imagen["modelo"], lote["calidad"])
+        registro.reservar(compra, por_imagen)
         try:
             respuesta = _pedir(cliente, lote, imagen)
-        except openai.APIConnectionError as error:
-            # Incluye tiempos de espera: OpenAI pudo cobrarla aunque no llegara.
-            registro.anotar(*compra, por_imagen)
-            raise LoteIncompleto(f"Se cortó la conexión en {ruta.name}; quizá se cobró.") from error
-        except Exception as error:
+        except openai.APIStatusError as error:
+            if error.status_code < 500:  # la rechazó sin generarla: no hay cobro
+                registro.ajustar(compra, por_imagen, 0)
             raise LoteIncompleto(f"No se pudo generar {ruta.name}: {error}") from error
-        ruta.write_bytes(base64.b64decode(respuesta.data[0].b64_json))
-        uso = getattr(respuesta, "usage", None)
-        registro.anotar(*compra, costo_real(uso) if uso else por_imagen)
+        except Exception as error:
+            raise LoteIncompleto(f"Falló {ruta.name}; quizá se cobró: {error}") from error
+        try:
+            contenido = base64.b64decode(respuesta.data[0].b64_json)
+        except (IndexError, TypeError, ValueError) as error:
+            raise LoteIncompleto(f"OpenAI respondió sin imagen en {ruta.name}; quizá se cobró.") from error
+        ruta.write_bytes(contenido)
+        try:
+            registro.ajustar(compra, por_imagen, costo_real(respuesta.usage))
+        except (AttributeError, TypeError):
+            pass  # sin el detalle del cobro se queda anotada la reserva
 
     return [destino / f"{lote['nombre']}-{n}.png" for n in range(1, len(lote["imagenes"]) + 1)]
 
@@ -119,6 +125,8 @@ def main(argumentos=None, cliente=None, privado: Path = RAIZ / "privado") -> Non
             sys.exit("Falta la llave. Escríbela en el archivo .env, en la línea OPENAI_API_KEY=")
     try:
         rutas = ejecutar_lote(lote, cliente, registro, destino)
+    except KeyboardInterrupt:
+        sys.exit(f"\nInterrumpido; la última imagen quizá se cobró.\nGastado hasta hoy: {registro.total():.2f} USD.")
     except (LoteIncompleto, TopeExcedido, FileNotFoundError) as error:
         sys.exit(f"{error}\nGastado hasta hoy: {registro.total():.2f} USD.")
     print("Listo:\n" + "\n".join(f"  {r}" for r in rutas))

@@ -2,7 +2,7 @@ import subprocess
 
 from PIL import Image
 
-from arte.foto import preparar_foto
+from arte.foto import main, preparar_foto
 
 
 def test_endereza_y_quita_metadatos(tmp_path):
@@ -36,3 +36,16 @@ def test_reduce_fotos_enormes(tmp_path):
     Image.new("RGB", (3000, 4000), "gray").save(tmp_path / "grande.jpg")
     salida = Image.open(preparar_foto(tmp_path / "grande.jpg", tmp_path / "cara.jpg"))
     assert salida.size == (1152, 1536)
+
+
+def test_nunca_sobrescribe_la_foto_original(tmp_path, monkeypatch):
+    monkeypatch.setattr("arte.foto.CARPETA", tmp_path)
+    monkeypatch.setattr("sys.argv", ["foto"])
+    for nombre in ("Cara.JPG", "cara.jpg"):
+        for vieja in tmp_path.glob("*.*"):
+            vieja.unlink()
+        Image.new("RGB", (300, 400), "navy").save(tmp_path / nombre)
+        antes = (tmp_path / nombre).read_bytes()
+        main()
+        assert (tmp_path / nombre).read_bytes() == antes
+        assert (tmp_path / "lista/cara.jpg").exists()

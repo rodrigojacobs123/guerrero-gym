@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import httpx2
 import openai
 import pytest
@@ -76,3 +78,45 @@ def test_lotes_del_plan(nombre, cantidad, modelos, tmp_path):
     lote = cargar_lote(nombre, tmp_path)
     assert len(lote["imagenes"]) == cantidad
     assert {i["modelo"] for i in lote["imagenes"]} == modelos
+
+
+def respuesta_http(codigo):
+    return httpx2.Response(codigo, request=httpx2.Request("POST", "https://ejemplo.test"))
+
+
+def test_interrumpir_deja_anotado_el_posible_cobro(tmp_path, cliente_falso, registro):
+    cliente_falso.fallar_en = 1
+    cliente_falso.error = KeyboardInterrupt()
+    with pytest.raises(KeyboardInterrupt):
+        ejecutar_lote(LOTE_DE_3, cliente_falso, registro, tmp_path)
+    assert registro.total() == pytest.approx(0.01992)
+
+
+@pytest.mark.parametrize("datos", [[], [SimpleNamespace(b64_json=None)]])
+def test_respuesta_sin_imagen_se_anota_y_avisa(datos, tmp_path, cliente_falso, registro):
+    cliente_falso.images = SimpleNamespace(generate=lambda **_: SimpleNamespace(data=datos, usage=None))
+    with pytest.raises(LoteIncompleto, match="sin imagen"):
+        ejecutar_lote(LOTE_DE_3, cliente_falso, registro, tmp_path)
+    assert registro.total() == pytest.approx(0.01992)
+
+
+def test_uso_incompleto_conserva_la_reserva(tmp_path, cliente_falso, registro):
+    completa = cliente_falso.generate
+
+    def sin_uso(**parametros):
+        respuesta = completa(**parametros)
+        respuesta.usage.output_tokens = None
+        return respuesta
+
+    cliente_falso.images = SimpleNamespace(generate=sin_uso)
+    ejecutar_lote(LOTE_DE_3, cliente_falso, registro, tmp_path)
+    assert registro.total() == pytest.approx(3 * 0.01992)
+
+
+@pytest.mark.parametrize("codigo, gasto", [(400, 0), (429, 0), (500, 0.01992)])
+def test_un_rechazo_claro_no_cuenta_como_gasto(codigo, gasto, tmp_path, cliente_falso, registro):
+    cliente_falso.fallar_en = 1
+    cliente_falso.error = openai.APIStatusError("no", response=respuesta_http(codigo), body=None)
+    with pytest.raises(LoteIncompleto):
+        ejecutar_lote(LOTE_DE_3, cliente_falso, registro, tmp_path)
+    assert registro.total() == pytest.approx(gasto)

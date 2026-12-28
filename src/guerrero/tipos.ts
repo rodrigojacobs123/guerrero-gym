@@ -18,6 +18,8 @@ export interface Campo {
 export interface DatosZonas {
   cabeza: [number, number, number, number]
   zonas: Partial<Record<Zona, Punto[][]>>
+  /** Partes que ninguna zona puede cambiar, como el abdomen: dependen solo de la forma. */
+  bloqueadas?: Punto[][]
   campo: Campo
 }
 

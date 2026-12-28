@@ -111,3 +111,13 @@ test('la cabeza no cambia aunque una zona quede pegada a ella', () => {
   expect(m.mezcla[vertice(0.45, 0.1)]).toBe(0)
   expect(m.mezcla[vertice(0.35, 0.25)]).toBeCloseTo(1)
 })
+
+test('una parte bloqueada no cambia aunque crezca la zona vecina', () => {
+  const abdomen = cuadro(0.45, 0.4, 0.6, 0.55)
+  const datos = { ...DATOS, zonas: { espalda: [cuadro(0.3, 0.35, 0.42, 0.6)] } }
+  const dentro = vertice(0.5, 0.45)
+  expect(calcularMezcla(rejilla, datos, { espalda: 5 }).mezcla[dentro]).toBeGreaterThan(0)
+  const m = calcularMezcla(rejilla, { ...datos, bloqueadas: [abdomen] }, { espalda: 5 })
+  expect(m.mezcla[dentro]).toBe(0)
+  expect(m.mezcla[vertice(0.35, 0.45)]).toBeCloseTo(1)
+})

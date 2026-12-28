@@ -1,6 +1,6 @@
 """Deja la foto lista para usarla de referencia: derecha, en JPEG y sin ubicación.
 
-    python -m arte.foto      toma la foto que haya en privado/foto/ y crea cara.jpg
+    python -m arte.foto      toma la foto que haya en privado/foto/ y crea lista/cara.jpg
     python -m arte.foto 352 596 628 892      igual, pero solo con ese recuadro (izquierda arriba derecha abajo)
 """
 
@@ -46,13 +46,16 @@ def preparar_foto(
 
 def main() -> None:
     CARPETA.mkdir(parents=True, exist_ok=True)
-    fotos = [f for f in CARPETA.iterdir() if f.suffix.lower() in FORMATOS and f.name != "cara.jpg"]
+    fotos = [f for f in CARPETA.iterdir() if f.suffix.lower() in FORMATOS]
     if len(fotos) != 1:
         sys.exit(f"Deja una sola foto en {CARPETA}. Ahora hay {len(fotos)}.")
     medidas = tuple(int(v) for v in sys.argv[1:])
     if len(medidas) not in (0, 4):
         sys.exit("El recorte lleva 4 números: izquierda arriba derecha abajo.")
-    print(f"Lista: {preparar_foto(fotos[0], CARPETA / 'cara.jpg', recorte=medidas or None)}")
+    # En su propia carpeta, para no escribir nunca sobre la foto original.
+    destino = CARPETA / "lista" / "cara.jpg"
+    destino.parent.mkdir(exist_ok=True)
+    print(f"Lista: {preparar_foto(fotos[0], destino, recorte=medidas or None)}")
 
 
 if __name__ == "__main__":

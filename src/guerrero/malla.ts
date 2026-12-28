@@ -3,8 +3,8 @@ import type { Campo, DatosZonas, Mezcla, Niveles, Punto, Rejilla, Zona } from '.
 const NIVEL_MAXIMO = 5
 /** Ancho del borde donde una zona se desvanece. Más angosto, la malla se dobla sobre sí misma. */
 const BORDE = 0.1
-/** La cabeza nunca cambia; el músculo se apaga en esta distancia al acercarse a ella. */
-const BORDE_CABEZA = 0.03
+/** La cabeza y las partes bloqueadas nunca cambian; el músculo se apaga en esta distancia al acercarse. */
+const BORDE_BLOQUEO = 0.03
 
 export function crearRejilla(cols: number, filas: number): Rejilla {
   const posiciones = new Float32Array((cols + 1) * (filas + 1) * 2)
@@ -80,6 +80,7 @@ export function calcularMezcla(rejilla: Rejilla, datos: DatosZonas, niveles: Niv
   const zonas = Object.entries(datos.zonas) as [Zona, Punto[][]][]
   const [x0, y0, x1, y1] = datos.cabeza
   const cabeza: Punto[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+  const bloqueadas = [cabeza, ...(datos.bloqueadas ?? [])]
 
   for (let i = 0; i < total; i++) {
     const x = posiciones[i * 2]
@@ -91,7 +92,7 @@ export function calcularMezcla(rejilla: Rejilla, datos: DatosZonas, niveles: Niv
       suma += fuerza
       peso += fuerza * fraccion(niveles[zona])
     }
-    const libre = 1 - influencia(x, y, cabeza, BORDE_CABEZA)
+    const libre = 1 - Math.max(...bloqueadas.map((p) => influencia(x, y, p, BORDE_BLOQUEO)))
     const w = (peso / Math.max(1, suma)) * libre
     mezcla[i] = w
     posiciones[i * 2] = x + w * datos.campo.datos[i * 2]

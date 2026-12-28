@@ -7,7 +7,11 @@ export default defineConfig({
   server: {
     fs: {
       // Vite serviría cualquier archivo del proyecto; aquí se cierra lo personal.
-      deny: ['.env', '.env.*', '**/privado/**', '**/docs/**', '**/capturas/**', '**/.git/**', '*.xlsx'],
+      deny: [
+        '.env', '.env.*', '*.{crt,pem,key}', 'skills-lock.json',
+        '**/{privado,docs,capturas,.git,.claude,.superpowers}/**',
+        '*.{xlsx,xlsm,xls,csv,numbers}', '*.{heic,heif,png,jpg,jpeg,webp,gif,avif,tif,tiff,dng,mov,mp4}',
+      ],
     },
     watch: { ignored: ['**/privado/**', '**/.venv/**', '**/capturas/**'] },
   },

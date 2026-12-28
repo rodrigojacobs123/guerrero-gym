@@ -86,7 +86,10 @@ test('se recupera si Safari libera la gráfica', async ({ page }) => {
 })
 
 test('con movimiento reducido el aura va más lenta', async ({ page }) => {
+  // Reloj controlado: así el resultado no depende de qué tan ocupada esté la computadora.
+  await page.clock.install()
   await abrir(page)
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   const JUNTO_A_LA_CABEZA: Caja = [0.3, 0.03, 0.4, 0.16]
   const movimiento = async (reducido: boolean) => {
     await page.evaluate((r) => {
@@ -97,7 +100,7 @@ test('con movimiento reducido el aura va más lenta', async ({ page }) => {
     let suma = 0
     for (let i = 0; i < 3; i++) {
       const a = await foto(page)
-      await page.waitForTimeout(250)
+      await page.clock.runFor(250)
       suma += await cambios(page, a, await foto(page), JUNTO_A_LA_CABEZA)
     }
     return suma

@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 TAMANO = (1024, 1536)
 PARECIDO_MINIMO = 0.85
+CONTORNO_DISTINTO_MAXIMO = 0.03
 BORDE_SUAVE = 8
 # Aire alrededor de la ilustración para que el aura no se corte. Igual que MARGEN en src/guerrero/malla.ts.
 MARGEN = 0.12
@@ -168,6 +169,21 @@ def calcular_campo(zonas: dict, cols: int = 64, filas: int = 96) -> dict:
     return {"cols": cols, "filas": filas, "datos": [round(float(v), 5) for v in campo.ravel()]}
 
 
+def contorno_distinto(base: Image.Image, musculoso: Image.Image, campo: dict, pares) -> float:
+    """Lleva la musculosa a la forma delgada y mide qué parte de la figura no coincide."""
+    ancho, alto = base.size
+    datos = np.array(campo["datos"], np.float32).reshape(campo["filas"] + 1, campo["cols"] + 1, 2)
+    xs, ys = np.meshgrid(np.arange(ancho, dtype=np.float32), np.arange(alto, dtype=np.float32))
+    lugar = (xs / (ancho - 1) * campo["cols"], ys / (alto - 1) * campo["filas"])
+    corrido = cv2.remap(datos, *lugar, cv2.INTER_LINEAR)
+    fuerte = np.asarray(musculoso.getchannel("A"), np.float32)
+    traida = cv2.remap(fuerte, xs + corrido[..., 0] * ancho, ys + corrido[..., 1] * alto, cv2.INTER_LINEAR)
+    delgada = np.asarray(base.getchannel("A"), np.float32)
+    alturas = [p["de"][1] * alto for p in pares]
+    tramo = slice(int(min(alturas)), int(max(alturas)))
+    return float((np.abs(traida - delgada)[tramo] > 128).sum() / (delgada[tramo] > 128).sum())
+
+
 def componer(carpeta: Path, zonas: dict) -> list[Path]:
     crudas = {}
     for nombre in ("delgado", "musculoso", "ojos", "sin_pelo"):
@@ -176,6 +192,9 @@ def componer(carpeta: Path, zonas: dict) -> list[Path]:
             raise FileNotFoundError(f"Falta {ruta}")
         with Image.open(ruta) as abierta:
             crudas[nombre] = limpiar(abierta)
+        alfa = np.asarray(crudas[nombre].convert("RGBA"))[..., 3]
+        if alfa[[0, 0, -1, -1], [0, -1, 0, -1]].any():
+            raise ErrorAlineacion(f"{nombre}.png no tiene el fondo transparente.")
 
     base = crudas["delgado"].resize(TAMANO, Image.Resampling.LANCZOS)
     cajas = zonas["fijas"]
@@ -183,6 +202,14 @@ def componer(carpeta: Path, zonas: dict) -> list[Path]:
     ojos, _ = alinear(base, crudas["ojos"], cajas)
     # Sin pelo la cabeza sí cambia: se alinea con las demás zonas fijas.
     sin_pelo, _ = alinear(base, crudas["sin_pelo"], cajas[1:])
+
+    campo = calcular_campo(zonas)
+    distinto = contorno_distinto(base, musculoso, campo, zonas["pares"])
+    if distinto > CONTORNO_DISTINTO_MAXIMO:
+        raise ErrorAlineacion(
+            f"El contorno de la versión musculosa no coincide ({distinto:.1%} distinto). "
+            "Cambió de pose o faltan marcas."
+        )
 
     a, o, s = (np.asarray(i, dtype=np.float32) for i in (base, ojos, sin_pelo))
     pelo = _capa_pelo(a, s, zonas["pelo"])
@@ -203,7 +230,8 @@ def componer(carpeta: Path, zonas: dict) -> list[Path]:
     para_la_app = {
         "cabeza": zonas["cabeza"],
         "zonas": zonas["zonas"],
-        "campo": calcular_campo(zonas),
+        "bloqueadas": zonas.get("bloqueadas", []),
+        "campo": campo,
     }
     (final / "zonas.json").write_text(json.dumps(para_la_app), encoding="utf-8")
     return rutas

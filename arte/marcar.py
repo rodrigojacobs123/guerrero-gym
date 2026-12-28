@@ -81,6 +81,7 @@ def main() -> None:
         "pelo": [punto(p) for p in marcas["pelo"]],
         "ojos": [punto(p) for p in marcas["ojos"]],
         "zonas": {z: [[punto(p) for p in poligono] for poligono in ps] for z, ps in marcas["zonas"].items()},
+        "bloqueadas": [[punto(p) for p in poligono] for poligono in marcas.get("bloqueadas", [])],
         "pares": pares,
     }
     (carpeta / "zonas.json").write_text(json.dumps(zonas), encoding="utf-8")

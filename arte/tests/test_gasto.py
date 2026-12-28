@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest
@@ -39,3 +40,16 @@ def test_el_gasto_sobrevive_entre_ejecuciones(tmp_path):
     otro.anotar("fase1", "x", "b.png", "m", "low", 0.25)
     assert otro.total() == pytest.approx(0.75)
     assert otro.total("fase0") == pytest.approx(0.5)
+
+
+def test_varios_lotes_a_la_vez_no_rebasan_el_tope(tmp_path):
+    def comprar(n):
+        try:
+            Registro(tmp_path / "gasto.csv", tope_fase=1.0).reservar(("fase0", "x", f"{n}.png", "m", "max"), 0.3)
+            return 1
+        except TopeExcedido:
+            return 0
+
+    with ThreadPoolExecutor(12) as hilos:
+        assert sum(hilos.map(comprar, range(40))) == 3
+    assert Registro(tmp_path / "gasto.csv").total() == pytest.approx(0.9)

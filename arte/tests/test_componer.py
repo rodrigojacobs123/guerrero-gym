@@ -1,11 +1,10 @@
 import json
 
-import cv2
 import numpy as np
 import pytest
 from PIL import Image
 
-from arte.componer import ErrorAlineacion, alinear, calcular_campo, componer
+from arte.componer import ErrorAlineacion, alinear, calcular_campo, componer, contorno_distinto
 from arte.prueba import crear_prueba
 
 CAPAS = {"delgado.png", "musculoso.png", "pelo.png", "ojos.png", "silueta.png"}
@@ -104,13 +103,44 @@ def test_el_musculo_a_la_mitad_no_deja_doble_contorno(prueba):
     """Lleva la musculosa a la forma delgada: ambas siluetas deben coincidir."""
     carpeta, zonas = prueba
     componer(carpeta, zonas)
-    final = json.loads((carpeta / "final/zonas.json").read_text())["campo"]
-    campo = np.array(final["datos"], np.float32).reshape(final["filas"] + 1, final["cols"] + 1, 2)
-    xs, ys = np.meshgrid(np.arange(1024, dtype=np.float32), np.arange(1536, dtype=np.float32))
-    grande = cv2.remap(campo, xs / 1023 * final["cols"], ys / 1535 * final["filas"], cv2.INTER_LINEAR)
-    fuerte = np.asarray(abrir(carpeta, "final/musculoso.png"))[..., 3].astype(np.float32)
-    traida = cv2.remap(fuerte, xs + grande[..., 0] * 1024, ys + grande[..., 1] * 1536, cv2.INTER_LINEAR)
-    delgada = np.asarray(abrir(carpeta, "crudo/delgado.png"))[..., 3].astype(np.float32)
-    torso = slice(280, 780)
-    distinto = (np.abs(traida - delgada)[torso] > 128).sum() / (delgada[torso] > 128).sum()
-    assert distinto < 0.03
+    campo = json.loads((carpeta / "final/zonas.json").read_text())["campo"]
+    base, fuerte = abrir(carpeta, "crudo/delgado.png"), abrir(carpeta, "final/musculoso.png")
+    assert contorno_distinto(base, fuerte, campo, zonas["pares"]) < 0.03
+
+
+def copiar_prueba(origen, destino, nombre, cambio):
+    (destino / "crudo").mkdir()
+    for archivo in ("delgado", "musculoso", "ojos", "sin_pelo"):
+        imagen = abrir(origen, f"crudo/{archivo}.png")
+        (cambio(imagen) if archivo == nombre else imagen).save(destino / f"crudo/{archivo}.png")
+
+
+def test_rechaza_un_brazo_en_otra_posicion(tmp_path, prueba):
+    def subir_brazo(imagen):
+        caja = (0, 480, 330, 900)
+        brazo = imagen.crop(caja)
+        imagen.paste((0, 0, 0, 0), caja)
+        imagen.alpha_composite(brazo, (0, 400))
+        return imagen
+
+    copiar_prueba(prueba[0], tmp_path, "musculoso", subir_brazo)
+    with pytest.raises(ErrorAlineacion, match="contorno"):
+        componer(tmp_path, prueba[1])
+    assert not (tmp_path / "final").exists()
+
+
+@pytest.mark.parametrize("nombre", ["delgado", "musculoso", "ojos", "sin_pelo"])
+def test_rechaza_un_fondo_opaco(nombre, tmp_path, prueba):
+    def con_fondo(imagen):
+        return Image.alpha_composite(Image.new("RGBA", imagen.size, "white"), imagen)
+
+    copiar_prueba(prueba[0], tmp_path, nombre, con_fondo)
+    with pytest.raises(ErrorAlineacion, match="fondo"):
+        componer(tmp_path, prueba[1])
+
+
+def test_las_partes_bloqueadas_llegan_a_la_app(tmp_path, prueba):
+    copiar_prueba(prueba[0], tmp_path, "", None)
+    abdomen = [[0.45, 0.35], [0.55, 0.35], [0.5, 0.45]]
+    componer(tmp_path, {**prueba[1], "bloqueadas": [abdomen]})
+    assert json.loads((tmp_path / "final/zonas.json").read_text())["bloqueadas"] == [abdomen]
