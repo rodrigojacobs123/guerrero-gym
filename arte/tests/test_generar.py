@@ -1,0 +1,78 @@
+import httpx2
+import openai
+import pytest
+
+from arte.generar import LoteIncompleto, cargar_lote, ejecutar_lote, main
+
+LOTE_DE_3 = {
+    "nombre": "prueba",
+    "fase": "fase0",
+    "calidad": "low",
+    "referencias": [],
+    "imagenes": [{"modelo": "gpt-image-2.6-flare", "instruccion": "un guerrero"}] * 3,
+}
+
+
+def test_sin_si_no_llama_a_la_api(cliente_falso, tmp_path, capsys):
+    main(["borradores"], cliente=cliente_falso, privado=tmp_path)
+    assert cliente_falso.llamadas == 0
+    salida = capsys.readouterr().out
+    assert "6 imágenes" in salida
+    assert "0.30 USD" in salida
+
+
+def test_pide_vertical_transparente_y_guarda(tmp_path, cliente_falso, registro):
+    rutas = ejecutar_lote(LOTE_DE_3, cliente_falso, registro, tmp_path)
+    assert [r.name for r in rutas] == ["prueba-1.png", "prueba-2.png", "prueba-3.png"]
+    pedido = cliente_falso.pedidos[0]
+    assert (pedido["size"], pedido["background"], pedido["quality"]) == ("1024x1536", "transparent", "low")
+    assert registro.total() == pytest.approx(3 * (664 * 30 + 1000 * 8 + 100 * 5) / 1e6)
+
+
+def test_fallo_a_mitad_conserva_y_no_recompra(tmp_path, cliente_falso, registro):
+    cliente_falso.fallar_en = 2
+    with pytest.raises(LoteIncompleto):
+        ejecutar_lote(LOTE_DE_3, cliente_falso, registro, tmp_path)
+    assert len(list(tmp_path.glob("*.png"))) == 1
+    cliente_falso.fallar_en = None
+    ejecutar_lote(LOTE_DE_3, cliente_falso, registro, tmp_path)
+    assert cliente_falso.exitosas == 3
+
+
+def test_corte_de_red_se_anota_como_posible_cobro(tmp_path, cliente_falso, registro):
+    cliente_falso.fallar_en = 1
+    cliente_falso.error = openai.APITimeoutError(httpx2.Request("POST", "https://ejemplo.test"))
+    with pytest.raises(LoteIncompleto):
+        ejecutar_lote(LOTE_DE_3, cliente_falso, registro, tmp_path)
+    assert registro.total() == pytest.approx(0.01992)
+
+
+def test_falta_una_referencia_y_no_paga(tmp_path, cliente_falso, registro):
+    lote = {**LOTE_DE_3, "referencias": [tmp_path / "cara.jpg"]}
+    with pytest.raises(FileNotFoundError):
+        ejecutar_lote(lote, cliente_falso, registro, tmp_path)
+    assert cliente_falso.llamadas == 0
+
+
+def test_la_llave_nunca_se_imprime(capsys, monkeypatch, cliente_falso, tmp_path):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-secreta")
+    main(["borradores"], cliente=cliente_falso, privado=tmp_path)
+    captura = capsys.readouterr()
+    assert "sk-secreta" not in captura.out + captura.err
+
+
+@pytest.mark.parametrize(
+    "nombre, cantidad, modelos",
+    [
+        ("transparencia", 2, {"gpt-image-2.6-flare", "gpt-image-2.6-sunburst"}),
+        ("borradores", 6, {"gpt-image-2.6-flare"}),
+        ("final", 3, {"gpt-image-2.6-sunburst"}),
+        ("musculoso", 3, {"gpt-image-2.6-sunburst"}),
+        ("ojos", 2, {"gpt-image-2.6-sunburst"}),
+        ("sin_pelo", 2, {"gpt-image-2.6-sunburst"}),
+    ],
+)
+def test_lotes_del_plan(nombre, cantidad, modelos, tmp_path):
+    lote = cargar_lote(nombre, tmp_path)
+    assert len(lote["imagenes"]) == cantidad
+    assert {i["modelo"] for i in lote["imagenes"]} == modelos
