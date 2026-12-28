@@ -113,6 +113,41 @@ def _silueta(*capas: Image.Image) -> Image.Image:
     return Image.merge("RGB", [cuerpo.filter(ImageFilter.GaussianBlur(r)) for r in (10, 36, 90)])
 
 
+def calcular_campo(zonas: dict, cols: int = 64, filas: int = 96) -> dict:
+    """Lleva cada punto del cuerpo delgado a su pareja en el musculoso.
+
+    Interpolación thin-plate spline: respeta exactamente los pares marcados y las zonas fijas.
+    """
+    orillas = [(x, y) for x in (0, 0.5, 1) for y in (0, 0.5, 1) if (x, y) != (0.5, 0.5)]
+    fijos = orillas + [
+        (x0 + (x1 - x0) * i / 3, y0 + (y1 - y0) * j / 3)
+        for x0, y0, x1, y1 in zonas["fijas"] for i in range(4) for j in range(4)
+    ]
+    origen = np.array([p["de"] for p in zonas["pares"]] + fijos, float)
+    destino = np.array([p["a"] for p in zonas["pares"]] + fijos, float)
+
+    proporcion = np.array([TAMANO[0] / TAMANO[1], 1.0])
+    puntos = origen * proporcion
+
+    def nucleo(a, b):
+        r2 = ((a[:, None] - b[None]) ** 2).sum(axis=2)
+        return 0.5 * r2 * np.log(np.maximum(r2, 1e-12))
+
+    n = len(puntos)
+    lineal = np.column_stack([np.ones(n), puntos])
+    sistema = np.block([
+        [nucleo(puntos, puntos) + 1e-7 * np.eye(n), lineal],
+        [lineal.T, np.zeros((3, 3))],
+    ])
+    pesos = np.linalg.lstsq(sistema, np.vstack([destino - origen, np.zeros((3, 2))]), rcond=None)[0]
+
+    xs, ys = np.meshgrid(np.linspace(0, 1, cols + 1), np.linspace(0, 1, filas + 1))
+    rejilla = np.column_stack([xs.ravel(), ys.ravel()]) * proporcion
+    campo = nucleo(rejilla, puntos) @ pesos[:n]
+    campo += np.column_stack([np.ones(len(rejilla)), rejilla]) @ pesos[n:]
+    return {"cols": cols, "filas": filas, "datos": [round(float(v), 5) for v in campo.ravel()]}
+
+
 def componer(carpeta: Path, zonas: dict) -> list[Path]:
     crudas = {}
     for nombre in ("delgado", "musculoso", "ojos", "sin_pelo"):
@@ -145,7 +180,12 @@ def componer(carpeta: Path, zonas: dict) -> list[Path]:
     for nombre, capa in capas.items():
         capa.save(final / f"{nombre}.png")
         rutas.append(final / f"{nombre}.png")
-    (final / "zonas.json").write_text(json.dumps(zonas), encoding="utf-8")
+    para_la_app = {
+        "cabeza": zonas["cabeza"],
+        "zonas": zonas["zonas"],
+        "campo": calcular_campo(zonas),
+    }
+    (final / "zonas.json").write_text(json.dumps(para_la_app), encoding="utf-8")
     return rutas
 
 

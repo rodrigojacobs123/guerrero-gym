@@ -6,14 +6,19 @@ export type Zona = 'pecho' | 'espalda' | 'hombros' | 'biceps' | 'triceps' | 'ant
 /** Nivel de 0 a 5 por zona. Una zona ausente vale 0. */
 export type Niveles = Partial<Record<Zona, number>>
 
-/** Contenido de zonas.json, marcado a mano sobre cada forma. */
+/** Desplazamiento de cada punto del cuerpo delgado hasta su pareja en el musculoso. */
+export interface Campo {
+  cols: number
+  filas: number
+  /** x, y por vértice, de izquierda a derecha y de arriba abajo. */
+  datos: number[]
+}
+
+/** Contenido de final/zonas.json, que escribe arte/componer.py. */
 export interface DatosZonas {
   cabeza: [number, number, number, number]
   zonas: Partial<Record<Zona, Punto[][]>>
-  /** Un punto del contorno delgado y el mismo punto en el musculoso. */
-  pares: { de: Punto; a: Punto }[]
-  pelo: Punto[]
-  ojos: Punto[]
+  campo: Campo
 }
 
 export interface Rejilla {
@@ -22,7 +27,6 @@ export interface Rejilla {
 }
 
 export interface Mezcla {
-  uvDelgado: Float32Array
-  uvMusculoso: Float32Array
+  posiciones: Float32Array
   mezcla: Float32Array
 }

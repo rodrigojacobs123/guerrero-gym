@@ -5,6 +5,7 @@
 
 import json
 import sys
+from math import cos, radians, sin
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -47,7 +48,7 @@ def dibujar(musculo: float, ojos_abiertos=True, con_pelo=True) -> Image.Image:
         _poligono(d, [(CENTRO + lado * 4, 740), (CENTRO + lado * 112, 740), (CENTRO + lado * 172, 1400),
                       (CENTRO + lado * 88, 1400)], TELA)
 
-    cuello, hombro, dorsal = v(38, 52), v(150, 182), v(130, 184)
+    cuello, hombro, dorsal = v(38, 52), v(158, 182), v(140, 184)
     _poligono(d, [(CENTRO - cuello, 270), (CENTRO + cuello, 270), (CENTRO + hombro, v(362, 346)),
                   (CENTRO + dorsal, 500), (CENTRO + 102, 745), (CENTRO - 102, 745),
                   (CENTRO - dorsal, 500), (CENTRO - hombro, v(362, 346))], PIEL)
@@ -62,7 +63,7 @@ def dibujar(musculo: float, ojos_abiertos=True, con_pelo=True) -> Image.Image:
         tono = PIEL if lado < 0 else SOMBRA
         codo, mano = (CENTRO + lado * 282, 612), (CENTRO + lado * 318, 800)
         _tramo(d, codo, mano, v(46, 64), tono)
-        _tramo(d, (CENTRO + lado * 178, 410), codo, v(56, 86), tono)
+        _tramo(d, (CENTRO + lado * v(146, 178), 410), codo, v(56, 86), tono)
         _tramo(d, (CENTRO + lado * 311, 765), mano, 58, VENDA)
         _elipse(d, CENTRO + lado * v(168, 190), 398, v(50, 78), v(60, 84), tono)
 
@@ -89,15 +90,38 @@ def _n(x, y):
     return [round(x / ANCHO, 4), round(y / ALTO, 4)]
 
 
+def _exacto(x, y):
+    return [x / ANCHO, y / ALTO]
+
+
 def _espejo(puntos):
     return [[_n(CENTRO + lado * x, y) for x, y in puntos] for lado in (-1, 1)]
 
 
 def zonas_de_prueba() -> dict:
     contorno = [  # (delgado) -> (musculoso), medido desde el centro
-        ((218, 398), (268, 398)), ((168, 338), (190, 314)), ((205, 440), (252, 450)),
-        ((130, 500), (184, 500)), ((118, 600), (152, 600)), ((104, 700), (108, 700)),
+        ((38, 272), (52, 272)), ((74, 298), (91, 293)),  # cuello y trapecio
+        ((62, 396), (78, 380)), ((62, 484), (78, 500)), ((62, 440), (78, 440)),  # pecho
+        ((142, 500), (171, 546)), ((127, 600), (143, 627)), ((104, 720), (107, 725)),  # dorsal
+        ((146, 466), (179, 518)), ((205, 441), (252, 449)),  # axila y unión del hombro con el brazo
+        ((57, 565), (57, 565)), ((57, 677), (57, 677)), ((0, 440), (0, 440)), ((0, 340), (0, 340)),
     ]
+    for grado in (0, 90, 180, 225, 270, 315):  # deltoide
+        c, s = cos(radians(grado)), sin(radians(grado))
+        contorno.append(((168 + 50 * c, 398 + 60 * s), (190 + 78 * c, 398 + 84 * s)))
+    for orilla in (-1, 1):  # brazo y antebrazo
+        for t in (0.42, 0.7):
+            # La axila y la unión con el hombro quedan más abajo en el musculoso.
+            f = 0.30 + (t - 0.23) * 0.91 if orilla > 0 else 0.42 + (t - 0.18) * 0.707
+            contorno.append((
+                (146 + 136 * t + orilla * 27, 410 + 202 * t - orilla * 18),
+                (178 + 104 * f + orilla * 43, 410 + 202 * f - orilla * 22),
+            ))
+        for t in (0.25, 0.55):
+            x, y = 282 + 36 * t, 612 + 188 * t
+            contorno.append(((x + orilla * 28, y - orilla * 5), (x + orilla * 37, y - orilla * 7)))
+        contorno.append(((311 + orilla * 33, 770), (311 + orilla * 33, 770)))
+    contorno.append(((318, 832), (318, 832)))
     return {
         "cabeza": [*_n(416, 54), *_n(608, 284)],
         "fijas": [[*_n(410, 50), *_n(614, 266)], [*_n(330, 780), *_n(694, 1450)]],
@@ -106,7 +130,7 @@ def zonas_de_prueba() -> dict:
             "espalda": _espejo([(100, 480), (150, 470), (190, 490), (190, 590), (120, 700), (92, 690)]),
         },
         "pares": [
-            {"de": _n(CENTRO + lado * a[0], a[1]), "a": _n(CENTRO + lado * b[0], b[1])}
+            {"de": _exacto(CENTRO + lado * a[0], a[1]), "a": _exacto(CENTRO + lado * b[0], b[1])}
             for a, b in contorno for lado in (-1, 1)
         ],
         "pelo": [_n(400, 40), _n(624, 40), _n(624, 200), _n(596, 290), _n(428, 290), _n(400, 200)],

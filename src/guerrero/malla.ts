@@ -1,10 +1,8 @@
-import type { DatosZonas, Mezcla, Niveles, Punto, Rejilla, Zona } from './tipos'
+import type { Campo, DatosZonas, Mezcla, Niveles, Punto, Rejilla, Zona } from './tipos'
 
 const NIVEL_MAXIMO = 5
 /** Ancho del borde donde una zona se desvanece. */
-const BORDE = 0.03
-/** Alcance de cada par de puntos del contorno. */
-const ALCANCE = 0.06
+const BORDE = 0.055
 
 export function crearRejilla(cols: number, filas: number): Rejilla {
   const posiciones = new Float32Array((cols + 1) * (filas + 1) * 2)
@@ -52,26 +50,18 @@ function fraccion(nivel: number | undefined): number {
   return Math.min(NIVEL_MAXIMO, Math.max(0, nivel)) / NIVEL_MAXIMO
 }
 
-/** Cuánto se corre cada punto entre la ilustración delgada y la musculosa. */
-function desplazamiento(x: number, y: number, pares: DatosZonas['pares']): Punto {
-  let suma = 0
-  let dx = 0
-  let dy = 0
-  for (const { de, a } of pares) {
-    const peso = Math.exp(-((x - de[0]) ** 2 + (y - de[1]) ** 2) / (2 * ALCANCE ** 2))
-    suma += peso
-    dx += peso * (a[0] - de[0])
-    dy += peso * (a[1] - de[1])
-  }
-  const divisor = Math.max(1, suma)
-  return [dx / divisor, dy / divisor]
+/** Dónde está, en la ilustración musculosa, cada punto del cuerpo delgado. */
+export function uvMusculoso(rejilla: Rejilla, campo: Campo): Float32Array {
+  return rejilla.posiciones.map((valor, i) => valor + campo.datos[i])
 }
 
+/**
+ * La malla se mueve hacia la silueta musculosa y cada punto mezcla los dos colores que le corresponden.
+ * Así los contornos coinciden en cualquier nivel, en vez de verse dobles.
+ */
 export function calcularMezcla(rejilla: Rejilla, datos: DatosZonas, niveles: Niveles): Mezcla {
-  const { posiciones } = rejilla
+  const posiciones = new Float32Array(rejilla.posiciones)
   const total = posiciones.length / 2
-  const uvDelgado = new Float32Array(posiciones)
-  const uvMusculoso = new Float32Array(posiciones)
   const mezcla = new Float32Array(total)
   const zonas = Object.entries(datos.zonas) as [Zona, Punto[][]][]
 
@@ -87,12 +77,8 @@ export function calcularMezcla(rejilla: Rejilla, datos: DatosZonas, niveles: Niv
     }
     const w = peso / Math.max(1, suma)
     mezcla[i] = w
-
-    const [dx, dy] = desplazamiento(x, y, datos.pares)
-    uvDelgado[i * 2] = x - w * dx
-    uvDelgado[i * 2 + 1] = y - w * dy
-    uvMusculoso[i * 2] = x + (1 - w) * dx
-    uvMusculoso[i * 2 + 1] = y + (1 - w) * dy
+    posiciones[i * 2] = x + w * datos.campo.datos[i * 2]
+    posiciones[i * 2 + 1] = y + w * datos.campo.datos[i * 2 + 1]
   }
-  return { uvDelgado, uvMusculoso, mezcla }
+  return { posiciones, mezcla }
 }

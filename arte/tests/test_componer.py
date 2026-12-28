@@ -1,10 +1,11 @@
 import json
 
+import cv2
 import numpy as np
 import pytest
 from PIL import Image
 
-from arte.componer import ErrorAlineacion, alinear, componer
+from arte.componer import ErrorAlineacion, alinear, calcular_campo, componer
 from arte.prueba import crear_prueba
 
 CAPAS = {"delgado.png", "musculoso.png", "pelo.png", "ojos.png", "silueta.png"}
@@ -82,3 +83,32 @@ def test_falta_una_version(tmp_path, prueba):
         (tmp_path / "crudo").mkdir()
         abrir(prueba[0], "crudo/delgado.png").save(tmp_path / "crudo/delgado.png")
         componer(tmp_path, prueba[1])
+
+
+def test_el_campo_une_los_contornos_y_no_mueve_lo_fijo():
+    zonas = {
+        "fijas": [[0.4, 0.0, 0.6, 0.15], [0.3, 0.6, 0.7, 0.9]],
+        "pares": [{"de": [0.3, 0.3], "a": [0.25, 0.28]}, {"de": [0.7, 0.3], "a": [0.75, 0.28]}],
+    }
+    campo = calcular_campo(zonas, cols=20, filas=20)
+    datos = np.array(campo["datos"]).reshape(21, 21, 2)
+    assert datos[6, 6] == pytest.approx([-0.05, -0.02], abs=0.002)
+    assert datos[6, 14] == pytest.approx([0.05, -0.02], abs=0.002)
+    assert np.abs(datos[0:4, 8:13]).max() < 0.003  # cabeza
+    assert np.abs(datos[12:19, 6:15]).max() < 0.003  # piernas
+
+
+def test_el_musculo_a_la_mitad_no_deja_doble_contorno(prueba):
+    """Lleva la musculosa a la forma delgada: ambas siluetas deben coincidir."""
+    carpeta, zonas = prueba
+    componer(carpeta, zonas)
+    final = json.loads((carpeta / "final/zonas.json").read_text())["campo"]
+    campo = np.array(final["datos"], np.float32).reshape(final["filas"] + 1, final["cols"] + 1, 2)
+    xs, ys = np.meshgrid(np.arange(1024, dtype=np.float32), np.arange(1536, dtype=np.float32))
+    grande = cv2.remap(campo, xs / 1023 * final["cols"], ys / 1535 * final["filas"], cv2.INTER_LINEAR)
+    fuerte = np.asarray(abrir(carpeta, "final/musculoso.png"))[..., 3].astype(np.float32)
+    traida = cv2.remap(fuerte, xs + grande[..., 0] * 1024, ys + grande[..., 1] * 1536, cv2.INTER_LINEAR)
+    delgada = np.asarray(abrir(carpeta, "crudo/delgado.png"))[..., 3].astype(np.float32)
+    torso = slice(280, 780)
+    distinto = (np.abs(traida - delgada)[torso] > 128).sum() / (delgada[torso] > 128).sum()
+    assert distinto < 0.03
