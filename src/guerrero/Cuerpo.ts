@@ -27,6 +27,9 @@ export interface Arte {
   texturas: Partial<Record<Capa, Texture>>
 }
 
+/** Casi negro azulado: la silueta se recorta contra el aura sin verse como un hueco. */
+const SOMBRA = [0.02, 0.03, 0.08]
+
 async function cargarTextura(imagen: Blob): Promise<Texture> {
   const resource = await createImageBitmap(imagen)
   return new Texture({ source: new ImageSource({ resource, alphaMode: 'premultiply-alpha-on-upload' }) })
@@ -141,6 +144,12 @@ export class Cuerpo {
 
   fijarForma(forma: EfectosDeForma) {
     for (const aura of this.auras) aura.fijarForma(forma)
+  }
+
+  /** 0 con sus colores, 1 como silueta a contraluz. El aura no se oscurece. */
+  fijarContraluz(valor: number) {
+    const tono = SOMBRA.map((s) => 1 + (s - 1) * valor)
+    for (const malla of [this.cuerpo, this.pelo]) malla.tint = tono
   }
 
   aplicarNiveles(niveles: Niveles) {

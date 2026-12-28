@@ -9,7 +9,7 @@ export const enMexico = (fecha: string, hora = '18:00:00') => new Date(`${fecha}
 export const conDias = (...fechas: string[]): Guardado =>
   fechas.reduce((g, fecha) => marcar(g, fecha, enMexico(fecha)), VACIO)
 
-type Opciones = { ahora?: Date; datos?: Guardado; arte?: boolean; espalda?: boolean; arteReal?: boolean }
+type Opciones = { ahora?: Date; datos?: Guardado; arte?: boolean; espalda?: boolean; arteReal?: boolean; formas?: number[] }
 
 /**
  * Con la Mac bloqueada, WebKit no entrega toques a ninguna página. Con PANTALLA_BLOQUEADA=1 se simulan por código:
@@ -23,14 +23,18 @@ export function simularToques(page: Page) {
 }
 
 /** Abre la app con reloj controlado, datos inventados y el arte de prueba, nunca el real. */
-export async function abrirApp(page: Page, { ahora = enMexico('2027-01-04'), datos, arte = true, espalda = true, arteReal = false }: Opciones = {}) {
+export async function abrirApp(page: Page, { ahora = enMexico('2027-01-04'), datos, arte = true, espalda = true, arteReal = false, formas = [1] }: Opciones = {}) {
   simularToques(page)
   const errores: string[] = []
   page.on('console', (m) => m.type() === 'error' && errores.push(m.text()))
   page.on('pageerror', (e) => errores.push(String(e)))
   await page.clock.install({ time: ahora })
-  if (!arteReal) await page.route('**/arte-privado/forma1/**', (r) =>
-    arte && (espalda || !r.request().url().includes('/espalda/')) ? r.continue({ url: r.request().url().replace('/forma1/', '/prueba/') }) : r.fulfill({ status: 404 }))
+  if (!arteReal) await page.route(/\/arte-privado\/forma\d\//, (r) => {
+    const url = r.request().url()
+    const forma = Number(/forma(\d)/.exec(url)![1])
+    const hay = arte && formas.includes(forma) && (espalda || !url.includes('/espalda/'))
+    return hay ? r.continue({ url: url.replace(/forma\d/, 'prueba') }) : r.fulfill({ status: 404 })
+  })
   await page.goto('/')
   if (datos) await sembrar(page, datos)
   await page.getByRole('navigation').waitFor()

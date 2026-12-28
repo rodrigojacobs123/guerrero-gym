@@ -6,7 +6,7 @@ import { conectarRepo, sincronizar } from '../datos/sincronizar'
 import type { Guardado } from '../datos/tipos'
 import { calcularEstado, type Estado } from '../reglas/estado'
 import { fechaMexico } from '../reglas/fechas'
-import type { Fecha } from '../reglas/tipos'
+import type { Fecha, Zona } from '../reglas/tipos'
 
 const ESPERA_PARA_SUBIR = 2000
 const REVISAR_LA_HORA = 5000
@@ -35,6 +35,10 @@ export type AppGuerrero = {
   fallo: string
   sincro: Sincro
 }
+
+/** El músculo de cada zona como se ve hoy, ya con lo que restan las semanas incumplidas. */
+export const nivelesVisibles = (estado: Estado) =>
+  Object.fromEntries(Object.entries(estado.zonas).map(([zona, { nivelVisible }]) => [zona, nivelVisible])) as Record<Zona, number>
 
 export const ContextoGuerrero = createContext<AppGuerrero | null>(null)
 export function usarGuerrero(): AppGuerrero {

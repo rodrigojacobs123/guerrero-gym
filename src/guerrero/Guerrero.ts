@@ -41,6 +41,7 @@ export class Guerrero {
   private msPorCuadro = 1000 / 60
   private intensidad = 0.5
   private conRayos = false
+  private contraluz = 0
   private reducido = false
   private pausado = false
   private destruido = false
@@ -170,12 +171,48 @@ export class Guerrero {
     this.enEspera = arte
     await this.llevarGiro(0, mitad)
     this.enEspera = undefined
+    this.ponerCuerpo(arte)
+    await this.llevarGiro(1, mitad)
+  }
+
+  private ponerCuerpo(arte: Arte) {
     const anterior = this.cuerpo
     this.cuerpo = new Cuerpo(arte, FORMAS_VISUALES[this.forma - 1])
+    this.cuerpo.fijarContraluz(this.contraluz)
     this.figura.addChildAt(this.cuerpo.capa, this.figura.getChildIndex(anterior.capa))
     anterior.destruir()
     this.aplicarNiveles()
-    await this.llevarGiro(1, mitad)
+  }
+
+  /** Abre el dibujo de otra forma sin mostrarlo. Lo que devuelve la pone en escena al momento. */
+  async prepararForma(fuente: FuenteDeArte, forma: NumeroDeForma): Promise<() => void> {
+    const arte = await cargarArte(fuente, 'frente')
+    if (this.destruido) {
+      soltarArte(arte)
+      return () => {}
+    }
+    this.enEspera = arte
+    return () => {
+      if (this.destruido || this.enEspera !== arte) return
+      this.enEspera = undefined
+      this.ponerCuerpo(arte)
+      this.fijarForma(forma)
+    }
+  }
+
+  /** 0 con sus colores, 1 como silueta a contraluz. */
+  fijarContraluz(valor: number) {
+    if (this.destruido) return
+    this.contraluz = valor
+    this.cuerpo.fijarContraluz(valor)
+    this.redibujar()
+  }
+
+  /** 0 con el fondo de siempre, 1 a oscuras. */
+  oscurecer(valor: number) {
+    if (this.destruido) return
+    this.fondo.vista.alpha = 1 - valor
+    this.redibujar()
   }
 
   private llevarGiro(valor: 0 | 1, segundos: number): Promise<void> {

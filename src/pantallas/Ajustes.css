@@ -55,3 +55,28 @@
   font-size: 22px;
   font-weight: 700;
 }
+
+.ajustes .evoluciones {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ajustes .evoluciones button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+}
+
+.ajustes .evoluciones button:disabled {
+  color: var(--bruma);
+}
+
+.ajustes .evoluciones span {
+  color: var(--bruma);
+  font-size: 17px;
+  font-weight: 500;
+}

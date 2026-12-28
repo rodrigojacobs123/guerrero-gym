@@ -1,6 +1,8 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
+import type { ArteDeFormas } from '../app/usarArte'
 import { usarGuerrero } from '../app/usarGuerrero'
 import { ElegirZona } from '../componentes/ElegirZona'
+import { Galeria } from '../componentes/Galeria'
 import { asignarZona } from '../datos/acciones'
 import { ErrorDeGitHub, REPO_DE_DATOS } from '../datos/github'
 import './Ajustes.css'
@@ -8,13 +10,16 @@ import './Ajustes.css'
 // GitHub llena el formulario con estos datos; el repositorio lo elige la persona.
 const CREAR_TOKEN = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({ name: 'guerrero-gym', expires_in: '366', contents: 'write' })}`
 
-export function Ajustes() {
+type Props = { arte: ArteDeFormas; alVerEvolucion: (forma: number) => void }
+
+export function Ajustes({ arte, alVerEvolucion }: Props) {
   const { guardado, estado, aplicar } = usarGuerrero()
   const ejercicios = [...new Set([...Object.keys(guardado.zonas), ...estado.ejerciciosSinZona])].sort((a, b) => a.localeCompare(b))
   return (
     <section className="pantalla ajustes">
       <h1>Ajustes</h1>
       <Repositorio />
+      <Galeria alcanzada={estado.forma} conArte={arte.conArte} alVer={alVerEvolucion} />
       {ejercicios.length > 0 && (
         <details className="zonas-ejercicios">
           <summary>{ejercicios.length === 1 ? 'Zona de tu ejercicio' : `Zonas de tus ${ejercicios.length} ejercicios`}</summary>

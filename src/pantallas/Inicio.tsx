@@ -1,31 +1,27 @@
 import { useMemo, useState } from 'react'
 import { calcularAvisos } from '../app/avisos'
 import { diaSemana, FORMAS, plural } from '../app/textos'
-import { usarArte } from '../app/usarArte'
-import { usarGuerrero } from '../app/usarGuerrero'
+import type { ArteDeFormas } from '../app/usarArte'
+import { nivelesVisibles, usarGuerrero } from '../app/usarGuerrero'
 import { Escenario } from '../componentes/Escenario'
 import { Icono } from '../componentes/Iconos'
 import { Semana } from '../componentes/Semana'
 import { aDatos } from '../datos/acciones'
+import type { NumeroDeForma } from '../guerrero/formas'
 import { puedeDeshacer, puedeMarcar } from '../reglas/asistencia'
 import { lunesDe, sumarDias } from '../reglas/fechas'
-import type { Zona } from '../reglas/tipos'
 import './Inicio.css'
 
-type Props = { activa: boolean; irA: (pantalla: 'subir' | 'ajustes') => void }
+type Props = { activa: boolean; arte: ArteDeFormas; irA: (pantalla: 'subir' | 'ajustes') => void }
 
-export function Inicio({ activa, irA }: Props) {
+export function Inicio({ activa, arte, irA }: Props) {
   const app = usarGuerrero()
   const { estado, guardado, hoy, marcar, marcarHoy, deshacer, sincro } = app
-  const { fuentes, descargando } = usarArte(app)
   const [destello, setDestello] = useState(0)
   const marcas = useMemo(() => aDatos(guardado).marcas, [guardado])
   const marcados = useMemo(() => new Set(marcas.map((m) => m.fecha)), [marcas])
   const avisos = useMemo(() => calcularAvisos(estado, guardado), [estado, guardado])
-  const niveles = useMemo(
-    () => Object.fromEntries(Object.entries(estado.zonas).map(([z, { nivelVisible }]) => [z, nivelVisible])) as Record<Zona, number>,
-    [estado],
-  )
+  const niveles = useMemo(() => nivelesVisibles(estado), [estado])
   const ayer = sumarDias(hoy, -1)
   const { forma, puntos, siguienteUmbral, racha } = estado
   const conProblema = ['token', 'permiso', 'github'].includes(sincro.fase)
@@ -45,9 +41,11 @@ export function Inicio({ activa, irA }: Props) {
         </button>
       </header>
 
-      <Escenario fuentes={fuentes} descargando={descargando} niveles={niveles} aura={estado.aura} activo={activa} destello={destello} />
+      <Escenario fuentes={arte.fuentes} forma={arte.visible as NumeroDeForma} descargando={arte.descargando} niveles={niveles}
+        aura={estado.aura} activo={activa} destello={destello} />
 
       <div className="mando">
+        {arte.espera && <p className="aviso">{arte.espera}</p>}
         {avisos.map(({ texto, ir }) => ir
           ? <button key={texto} type="button" className="aviso" onClick={() => irA(ir)}>{texto}</button>
           : <p key={texto} className="aviso">{texto}</p>)}

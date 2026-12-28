@@ -1,0 +1,80 @@
+.cinematica {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  overflow: hidden;
+  background: var(--noche);
+  outline: none;
+}
+
+.cinematica .lienzo {
+  position: absolute;
+  inset: var(--seguro-arriba) 0 calc(var(--seguro-abajo) + 120px);
+  /* Se acerca desde arriba: así la cabeza nunca se sale de la pantalla. */
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+
+/* El aura llega hasta la orilla del lienzo: aquí se pierde en la noche en vez de cortarse. */
+.cinematica .lienzo::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 56px;
+  background: linear-gradient(transparent, var(--noche));
+}
+
+.cinematica canvas {
+  display: block;
+}
+
+.cinematica .destello {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cinematica .nombre {
+  position: absolute;
+  left: calc(var(--seguro-izquierda) + 20px);
+  right: calc(var(--seguro-derecha) + 120px);
+  bottom: calc(var(--seguro-abajo) + 28px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cinematica .nombre p {
+  margin: 0;
+  color: var(--bruma);
+  font-size: 18px;
+}
+
+.cinematica .nombre h2 {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+}
+
+.cinematica button {
+  position: absolute;
+  right: calc(var(--seguro-derecha) + 12px);
+  bottom: calc(var(--seguro-abajo) + 24px);
+  min-width: 88px;
+  min-height: 48px;
+  border: 0;
+  background: none;
+  color: var(--hueso);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cinematica button:focus-visible {
+  outline: 3px solid var(--hueso);
+  outline-offset: 2px;
+}

@@ -2,6 +2,7 @@ import { asignarZona, confirmarDiasPrevios } from '../src/datos/acciones.ts'
 import type { Guardado } from '../src/datos/tipos.ts'
 import { fusionar } from '../src/excel/fusionar.ts'
 import { serie } from '../src/reglas/ayudas-pruebas.ts'
+import { sumarDias } from '../src/reglas/fechas.ts'
 import { conDias, enMexico } from './app.ts'
 
 const PRESS = 'Press de prueba'
@@ -27,3 +28,7 @@ export function mesInventado(): Guardado {
   })
   return confirmarDiasPrevios({ ...g, historial }, [], ahora)
 }
+
+/** Los 5 días de cada una de las primeras semanas: una semana, un punto. */
+export const semanasCumplidas = (semanas: number): Guardado =>
+  conDias(...Array.from({ length: semanas }, (_, s) => [0, 1, 2, 3, 4].map((d) => sumarDias('2026-12-28', s * 7 + d))).flat())

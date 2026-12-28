@@ -2,6 +2,7 @@ import gsap from 'gsap'
 import { useEffect, useRef, useState } from 'react'
 import type { Fuentes } from '../app/usarArte'
 import type { Vista } from '../datos/arte'
+import type { NumeroDeForma } from '../guerrero/formas'
 import { ArteFaltante, Guerrero } from '../guerrero/Guerrero'
 import type { Niveles } from '../guerrero/tipos'
 import './Escenario.css'
@@ -11,6 +12,8 @@ const SIN_ARTE = 'Aún no está el arte de tu guerrero.'
 
 type Props = {
   fuentes: Fuentes
+  /** De 1 a 6: decide su energía. */
+  forma: NumeroDeForma
   /** Está bajando del repo privado. */
   descargando: boolean
   niveles: Niveles
@@ -22,7 +25,7 @@ type Props = {
   destello: number
 }
 
-export function Escenario({ fuentes: { frente, espalda }, descargando, niveles, aura, activo, destello }: Props) {
+export function Escenario({ fuentes: { frente, espalda }, forma, descargando, niveles, aura, activo, destello }: Props) {
   const caja = useRef<HTMLDivElement>(null)
   const [guerrero, setGuerrero] = useState<Guerrero | null>(null)
   const [mensaje, setMensaje] = useState('')
@@ -53,6 +56,8 @@ export function Escenario({ fuentes: { frente, espalda }, descargando, niveles, 
     ajuste.addEventListener('change', aplicar)
     return () => ajuste.removeEventListener('change', aplicar)
   }, [guerrero])
+
+  useEffect(() => guerrero?.fijarForma(forma), [guerrero, forma])
 
   useEffect(() => guerrero?.pausar(!activo), [guerrero, activo])
 
