@@ -17,6 +17,10 @@ test('los tres iconos públicos son la única excepción', () => {
   ])).toEqual(['public/icono-1024.png', 'public/icono-180.jpg', 'src/icono-180.png', 'x/public/icono-180.png', 'public/icono-180.png.png'])
 })
 
+test('las instrucciones del arte describen a la persona: solo se publica el ejemplo', () => {
+  expect(archivosProhibidos(['arte/lotes/forma1.toml', 'arte/lotes/forma2.toml', 'arte/lotes/ejemplo.toml'])).toEqual(['arte/lotes/forma1.toml', 'arte/lotes/forma2.toml'])
+})
+
 test('bloquea variantes del archivo de la llave', () => {
   expect(archivosProhibidos(['.env.local', 'arte/.env'])).toEqual(['.env.local', 'arte/.env'])
 })

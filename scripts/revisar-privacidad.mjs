@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 const REGLAS = [
   /(^|\/)\.env(\.(?!example$)[^/]*)?$/i,
   /^(privado|docs|capturas)\//i,
+  /^arte\/lotes\/(?!ejemplo\.toml$)/i,
   /\.(xlsx|xlsm|xls|csv|numbers)$/i,
   /\.(heic|heif|png|jpe?g|webp|gif|avif|tiff?|dng|mov|mp4|m4v)$/i,
 ]

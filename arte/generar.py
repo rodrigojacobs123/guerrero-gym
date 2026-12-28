@@ -17,7 +17,6 @@ from dotenv import load_dotenv
 from arte.gasto import Registro, TopeExcedido, costo_estimado, costo_real
 
 RAIZ = Path(__file__).resolve().parent.parent
-LOTES = RAIZ / "arte" / "lotes" / "forma1.toml"
 
 
 class LoteIncompleto(Exception):
@@ -25,7 +24,10 @@ class LoteIncompleto(Exception):
 
 
 def cargar_lote(nombre: str, privado: Path) -> dict:
-    datos = tomllib.loads(LOTES.read_text(encoding="utf-8"))
+    lotes = privado / "lotes" / "forma1.toml"
+    if not lotes.exists():
+        raise SystemExit(f"Faltan tus instrucciones. Copia arte/lotes/ejemplo.toml a {lotes} y edítalas.")
+    datos = tomllib.loads(lotes.read_text(encoding="utf-8"))
     if nombre not in datos["lotes"]:
         raise SystemExit(f"No existe el lote '{nombre}'. Hay: {', '.join(datos['lotes'])}")
     lote = datos["lotes"][nombre]

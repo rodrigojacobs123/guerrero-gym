@@ -1,0 +1,39 @@
+# Guerrero Gym
+
+App para iPhone que registra asistencia al gym y récords. Un guerrero gana aura y músculo cuando se cumple la semana y los pierde cuando no.
+
+La app no trae datos de nadie. Las marcas, los entrenamientos y las imágenes del guerrero viven en el teléfono y en un repositorio privado aparte, que se abre con un token guardado solo en el teléfono.
+
+## Cómo correrla
+
+Necesitas Node 24.
+
+```bash
+npm install
+npm run dev
+```
+
+Abre `http://localhost:5173`. Sin la carpeta `privado/`, la app funciona igual, pero sin la imagen del guerrero.
+
+## Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `npm test` | Pruebas de reglas, lectura del Excel, datos y sincronización |
+| `npm run e2e` | Pruebas de pantalla en Chromium y WebKit. Con `npm run dev` abierto: `URL_PRUEBAS=http://localhost:5173 npm run e2e` |
+| `npm run e2e:publicada` | Compila y prueba la app sin señal |
+| `npm run resumen -- archivo.xlsx` | Aplica las reglas a un export de MacroFactor desde la terminal |
+| `npm run publicar` | Prueba, revisa la privacidad, pide confirmar y publica |
+
+## Dónde está cada cosa
+
+| Carpeta | Contenido |
+|---|---|
+| `src/reglas/` | Las reglas del juego. Todos los números están en `config.ts` |
+| `src/excel/` | Lectura del export de MacroFactor |
+| `src/datos/` | Lo que se guarda en el teléfono y su sincronización |
+| `src/guerrero/` | El personaje animado, con PixiJS |
+| `src/pantallas/`, `src/componentes/`, `src/app/` | La interfaz |
+| `arte/` | Scripts de Python que preparan las ilustraciones |
+
+`privado/`, `docs/` y `.env` nunca entran a git: lo impide una revisión antes de cada commit. Actívala una vez con `git config core.hooksPath .githooks`.

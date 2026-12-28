@@ -1,10 +1,11 @@
+import shutil
 from types import SimpleNamespace
 
 import httpx2
 import openai
 import pytest
 
-from arte.generar import LoteIncompleto, cargar_lote, ejecutar_lote, main
+from arte.generar import RAIZ, LoteIncompleto, cargar_lote, ejecutar_lote, main
 
 LOTE_DE_3 = {
     "nombre": "prueba",
@@ -15,8 +16,20 @@ LOTE_DE_3 = {
 }
 
 
-def test_sin_si_no_llama_a_la_api(cliente_falso, tmp_path, capsys):
-    main(["borradores"], cliente=cliente_falso, privado=tmp_path)
+@pytest.fixture
+def privado(tmp_path):
+    (tmp_path / "lotes").mkdir()
+    shutil.copy(RAIZ / "arte" / "lotes" / "ejemplo.toml", tmp_path / "lotes" / "forma1.toml")
+    return tmp_path
+
+
+def test_sin_instrucciones_privadas_dice_como_crearlas(tmp_path):
+    with pytest.raises(SystemExit, match="ejemplo.toml"):
+        cargar_lote("borradores", tmp_path)
+
+
+def test_sin_si_no_llama_a_la_api(cliente_falso, privado, capsys):
+    main(["borradores"], cliente=cliente_falso, privado=privado)
     assert cliente_falso.llamadas == 0
     salida = capsys.readouterr().out
     assert "6 imágenes" in salida
@@ -56,9 +69,9 @@ def test_falta_una_referencia_y_no_paga(tmp_path, cliente_falso, registro):
     assert cliente_falso.llamadas == 0
 
 
-def test_la_llave_nunca_se_imprime(capsys, monkeypatch, cliente_falso, tmp_path):
+def test_la_llave_nunca_se_imprime(capsys, monkeypatch, cliente_falso, privado):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-secreta")
-    main(["borradores"], cliente=cliente_falso, privado=tmp_path)
+    main(["borradores"], cliente=cliente_falso, privado=privado)
     captura = capsys.readouterr()
     assert "sk-secreta" not in captura.out + captura.err
 
@@ -66,16 +79,12 @@ def test_la_llave_nunca_se_imprime(capsys, monkeypatch, cliente_falso, tmp_path)
 @pytest.mark.parametrize(
     "nombre, cantidad, modelos",
     [
-        ("transparencia", 2, {"gpt-image-2.6-flare", "gpt-image-2.6-sunburst"}),
         ("borradores", 6, {"gpt-image-2.6-flare"}),
         ("final", 3, {"gpt-image-2.6-sunburst"}),
-        ("musculoso", 3, {"gpt-image-2.6-sunburst"}),
-        ("ojos", 2, {"gpt-image-2.6-sunburst"}),
-        ("sin_pelo", 2, {"gpt-image-2.6-sunburst"}),
     ],
 )
-def test_lotes_del_plan(nombre, cantidad, modelos, tmp_path):
-    lote = cargar_lote(nombre, tmp_path)
+def test_lotes_del_ejemplo(nombre, cantidad, modelos, privado):
+    lote = cargar_lote(nombre, privado)
     assert len(lote["imagenes"]) == cantidad
     assert {i["modelo"] for i in lote["imagenes"]} == modelos
 

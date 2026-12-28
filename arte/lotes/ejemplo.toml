@@ -1,0 +1,26 @@
+# Ejemplo de instrucciones para generar arte. Cópialo a privado/lotes/forma1.toml y escribe ahí las tuyas:
+# las reales describen a una persona y no se publican. Las referencias son rutas dentro de privado/.
+fase = "fase0"
+
+comun = """
+Original anime-style warrior, full body, head to feet visible, centered. Transparent background.
+Do not resemble any existing character or franchise. No text, no logos, no weapons.
+"""
+
+[lotes.borradores]
+calidad = "low"
+usa_comun = true
+referencias = ["foto/lista/cara.jpg"]
+[[lotes.borradores.imagenes]]
+modelo = "gpt-image-2.6-flare"
+veces = 6
+instruccion = "Drawing style: clean precise lines with flat two-tone shadows."
+
+[lotes.final]
+calidad = "max"
+usa_comun = true
+referencias = ["foto/lista/cara.jpg", "elegidos/borrador.png"]
+[[lotes.final.imagenes]]
+modelo = "gpt-image-2.6-sunburst"
+veces = 3
+instruccion = "The second image is the approved sketch: keep its pose and framing, and raise the finish to final artwork."
