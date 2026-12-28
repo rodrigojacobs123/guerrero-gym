@@ -65,6 +65,15 @@ test('compararEstados dice qué cambió, y nada si se repite la carga', () => {
   expect(compararEstados(ahora, ahora)).toEqual({ records: [], zonas: [], forma: null })
 })
 
+test('cargar un export más viejo no anuncia como nuevos récords que ya existían', () => {
+  const ya = [serie(lunes(1), 40, 5), serie(lunes(2), 49.896, 5), serie(lunes(3), 49.896, 6)].map((s) => ({ ...s, ejercicio: 'A' }))
+  const conViejo = [serie(sumarDias(lunes(1), 1), 49.895, 1, { ejercicio: 'A' }), ...ya]
+  const estadoCon = (series: Serie[]) => calcularEstado({ marcas: [], historial: historial(...series), tabla }, lunesTras(4))
+  const claves = compararEstados(estadoCon(ya), estadoCon(conViejo)).records.map((r) => [r.fecha, r.tipo])
+  expect(claves).not.toContainEqual([lunes(2), '1rm'])
+  expect(claves).not.toContainEqual([lunes(3), '1rm'])
+})
+
 test('compararEstados avisa si subió de forma', () => {
   const con = (patron: string) => calcularEstado({ marcas: anio(patron), historial: HISTORIAL_VACIO, tabla }, lunesTras(4))
   expect(compararEstados(con('CCCI'), con('CCCC')).forma).toEqual({ antes: 1, ahora: 2 })

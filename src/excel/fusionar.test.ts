@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { serie } from '../reglas/ayudas-pruebas.ts'
 import type { Fecha, Marca } from '../reglas/tipos.ts'
-import { borrarDias, debeExportar, diasSinMarcar, fusionar, HISTORIAL_VACIO, seriesDe } from './fusionar.ts'
+import { borrarDias, conservarDias, debeExportar, diasSinMarcar, fusionar, HISTORIAL_VACIO, seriesDe } from './fusionar.ts'
 import type { Carga } from './leer.ts'
 
 const carga = (exportado: string, dias: Record<Fecha, number[]>): Carga =>
@@ -29,7 +29,7 @@ test('un export viejo no pisa un día más reciente, pero agrega los que faltan'
   const f = fusionar(guardado, carga('2027-01-04T16:03:25', { '2027-01-02': [5], '2027-01-04': [10] }))
   expect(f).toMatchObject({ nuevos: ['2027-01-02'], cambiados: [], conservados: ['2027-01-04'] })
   expect(f.historial.dias['2027-01-04'].series).toHaveLength(2)
-  expect(f.historial.cubiertoHasta).toBe('2027-01-10')
+  expect(debeExportar(f.historial, '2027-01-30')).toBe(false) // manda el export más reciente
 })
 
 test('el resultado es el mismo sin importar el orden de los archivos', () => {
@@ -45,6 +45,34 @@ test('un día que desaparece se conserva hasta que el usuario lo borre', () => {
   expect(f.ausentes).toEqual(['2027-01-06'])
   expect(Object.keys(f.historial.dias)).toHaveLength(2)
   expect(Object.keys(borrarDias(f.historial, f.ausentes).dias)).toEqual(['2027-01-04'])
+})
+
+// En MacroFactor se movió el entrenamiento del día 5 al 6 entre un export y otro.
+const antesDeMover = carga('2027-01-07T20:00:00', { '2027-01-04': [10], '2027-01-05': [8] })
+const despuesDeMover = carga('2027-01-10T20:00:00', { '2027-01-04': [10], '2027-01-06': [8] })
+const enOrden = (...cargas: Carga[]) => cargas.reduce((f, c) => fusionar(f.historial, c), fusionar(HISTORIAL_VACIO, cargas[0]))
+
+test('un día que el export más reciente ya no trae se pregunta igual en cualquier orden', () => {
+  const [a, b] = [enOrden(antesDeMover, despuesDeMover), enOrden(despuesDeMover, antesDeMover)]
+  expect(a.ausentes).toEqual(['2027-01-05'])
+  expect(b.ausentes).toEqual(['2027-01-05'])
+  expect(b.nuevos).toEqual([])
+  expect(b.historial).toEqual(a.historial)
+})
+
+test('un día borrado no regresa con un export viejo, pero sí con uno más nuevo que lo traiga', () => {
+  const borrado = borrarDias(enOrden(antesDeMover, despuesDeMover).historial, ['2027-01-05'])
+  const otraVez = fusionar(borrado, antesDeMover)
+  expect(otraVez).toMatchObject({ nuevos: [], ausentes: [] })
+  expect(Object.keys(otraVez.historial.dias)).toEqual(['2027-01-04', '2027-01-06'])
+  expect(fusionar(borrado, carga('2027-01-12T20:00:00', { '2027-01-05': [9] })).nuevos).toEqual(['2027-01-05'])
+})
+
+test('un día que el usuario decidió conservar no se vuelve a preguntar', () => {
+  const conservado = conservarDias(enOrden(antesDeMover, despuesDeMover).historial, ['2027-01-05'])
+  const f = fusionar(conservado, carga('2027-01-12T20:00:00', { '2027-01-04': [10], '2027-01-06': [8] }))
+  expect(f.ausentes).toEqual([])
+  expect(Object.keys(f.historial.dias)).toContain('2027-01-05')
 })
 
 test('lo que queda fuera del rango del archivo no se reporta como ausente', () => {

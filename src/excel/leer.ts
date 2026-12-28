@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from 'fflate'
 import { InvalidInputError, InvalidSpreadsheetError, readSheet, SheetNotFoundError } from 'read-excel-file/universal'
 import type { Fecha, Serie } from '../reglas/tipos.ts'
 
@@ -47,13 +48,30 @@ function leerNumero(valor: unknown, columna: string, fila: number): number | nul
   return numero
 }
 
-/** MacroFactor pone el momento en el nombre: MacroFactor-20270131201500.xlsx. */
-function momentoDelNombre(nombre: string): string | null {
-  const partes = /(?<!\d)(\d{4})(\d\d)(\d\d)([01]\d|2[0-3])([0-5]\d)([0-5]\d)(?!\d)/.exec(nombre)
+const HORA = '([01]\\d|2[0-3])'
+const EN_NOMBRE = new RegExp(`MacroFactor-(\\d{4})(\\d\\d)(\\d\\d)${HORA}([0-5]\\d)([0-5]\\d)`, 'i')
+const DENTRO = new RegExp(`<dcterms:created[^>]*>(\\d{4})-(\\d\\d)-(\\d\\d)T${HORA}:([0-5]\\d):([0-5]\\d)`)
+
+function leerMomento(texto: string, patron: RegExp): string | null {
+  const partes = patron.exec(texto)
   if (!partes) return null
   const [, anio, mes, dia, hora, minuto, segundo] = partes
   const fecha = fechaValida(`${anio}-${mes}-${dia}`)
   return fecha && `${fecha}T${hora}:${minuto}:${segundo}`
+}
+
+/** La hora del export está en el nombre y también dentro del archivo, por si se renombró. */
+async function momentoDelExport(archivo: Blob, nombre: string, ultimoDia: Fecha): Promise<string> {
+  const partes = unzipSync(new Uint8Array(await archivo.arrayBuffer()), { filter: (f) => f.name === 'docProps/core.xml' })
+  const dentro = partes['docProps/core.xml']
+  const momentos = [leerMomento(nombre, EN_NOMBRE), dentro ? leerMomento(strFromU8(dentro), DENTRO) : null].filter((m) => m !== null)
+  // Nadie exporta antes de entrenar: si uno es anterior a los datos, se prefiere el otro.
+  const momento = momentos.find((m) => m.slice(0, 10) >= ultimoDia) ?? momentos[0]
+  if (!momento) {
+    // Sin la hora no se sabe qué versión de un día es la buena, y se podría perder un entrenamiento.
+    throw new ErrorDeExcel('No sé cuándo se exportó este archivo. Sube el original de MacroFactor, sin abrirlo ni guardarlo en otra app.')
+  }
+  return momento
 }
 
 /** Lee el export completo o explica por qué no se puede. Nunca devuelve una lectura a medias. */
@@ -83,5 +101,5 @@ export async function leerExcel(archivo: Blob, nombre: string): Promise<Carga> {
   if (series.length === 0) throw new ErrorDeExcel('El archivo no trae ningún entrenamiento.')
 
   const ultimoDia = series.reduce((ultimo, s) => (s.fecha > ultimo ? s.fecha : ultimo), '')
-  return { series, exportado: momentoDelNombre(nombre) ?? `${ultimoDia}T00:00:00` }
+  return { series, exportado: await momentoDelExport(archivo, nombre, ultimoDia) }
 }

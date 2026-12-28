@@ -39,7 +39,7 @@ export function armarResumen(estado: Estado, historial: Historial, ensayo = fals
     const z = estado.zonas[zona]
     const listos = z.ejercicios.filter((e) => e.mejora !== null).length
     return [NOMBRES[zona], `nivel ${z.nivelVisible}`, `ganado ${z.nivelGanado}`, porcentaje(z.mejora),
-      `${listos} de ${z.ejercicios.length} ejercicios con base${z.repsAltas ? ' (solo series de más de 15 reps)' : ''}`]
+      `${listos} de ${z.ejercicios.length} ejercicios con base${z.repsAltas ? ' (solo series de más de ${REGLAS.repsMaximas1RM} reps)' : ''}`]
   })
   return [
     ...(ensayo ? ['ENSAYO: no son tus datos oficiales.', ''] : []),

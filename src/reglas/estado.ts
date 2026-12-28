@@ -51,7 +51,9 @@ export function calcularEstado({ marcas, historial, tabla }: Datos, ahora: Date,
   }
 }
 
-const claveDe = (r: RecordPersonal) => JSON.stringify([r.fecha, r.ejercicio, r.tipo, r.ahora])
+// Hay como máximo un récord de cada tipo por ejercicio y día. El valor no entra en la clave:
+// un export viejo puede cambiar 49.896 por 49.895 kg y eso no es un récord nuevo.
+const claveDe = (r: RecordPersonal) => JSON.stringify([r.fecha, r.ejercicio, r.tipo])
 
 /** Qué cambió al cargar un Excel: récords nuevos, zonas que se ven distintas y forma. */
 export function compararEstados(antes: Estado, ahora: Estado): Cambios {

@@ -3,11 +3,14 @@ import { diasEntre } from '../reglas/fechas.ts'
 import type { Fecha, Marca, Serie } from '../reglas/tipos.ts'
 import type { Carga } from './leer.ts'
 
-/** Todo lo cargado hasta hoy, un registro por día. exportado dice de qué export salió ese día. */
+/** Todo lo cargado hasta hoy. Es lo que se guarda, junto con las marcas y la tabla de zonas. */
 export type Historial = {
+  /** Un registro por día. exportado dice de qué export salió. */
   dias: Record<Fecha, { exportado: string; series: Serie[] }>
-  /** Día del export más reciente. */
-  cubiertoHasta: Fecha | null
+  /** Qué días cubre cada archivo cargado, del más viejo al más reciente. */
+  exports: { desde: Fecha; exportado: string }[]
+  /** Lo que el usuario decidió sobre días que desaparecieron de MacroFactor. */
+  decisiones: Record<Fecha, { accion: 'borrar' | 'conservar'; momento: string }>
 }
 
 export type Fusion = {
@@ -16,25 +19,34 @@ export type Fusion = {
   cambiados: Fecha[]
   /** El archivo los trae distintos, pero lo guardado es más reciente y se queda. */
   conservados: Fecha[]
-  /** Guardados antes y ya no vienen en el archivo. Se quedan hasta que el usuario decida. */
+  /** Guardados, pero un export más reciente ya no los trae. Se quedan hasta que el usuario decida. */
   ausentes: Fecha[]
 }
 
-export const HISTORIAL_VACIO: Historial = { dias: {}, cubiertoHasta: null }
+export const HISTORIAL_VACIO: Historial = { dias: {}, exports: [], decisiones: {} }
 
-const mayor = (a: string | null, b: string) => (a !== null && a > b ? a : b)
+const ultimoExport = (historial: Historial) => historial.exports.at(-1)?.exportado ?? ''
 
-/** Reemplaza días completos. No busca series duplicadas: hay series reales idénticas. */
+function buscarAusentes({ dias, exports, decisiones }: Historial): Fecha[] {
+  return Object.keys(dias).filter((fecha) => decisiones[fecha]?.accion !== 'conservar' && exports.some(
+    (e) => e.desde <= fecha && fecha <= e.exportado.slice(0, 10) && e.exportado > dias[fecha].exportado,
+  )).sort()
+}
+
+/** Reemplaza días completos y da lo mismo en cualquier orden de carga. No busca series duplicadas: hay series reales idénticas. */
 export function fusionar(historial: Historial, { series, exportado }: Carga): Fusion {
   const delArchivo = new Map<Fecha, Serie[]>()
   for (const s of series) delArchivo.set(s.fecha, [...(delArchivo.get(s.fecha) ?? []), s])
   const fechas = [...delArchivo.keys()].sort()
 
   const dias = { ...historial.dias }
+  const decisiones = { ...historial.decisiones }
   const nuevos: Fecha[] = []
   const cambiados: Fecha[] = []
   const conservados: Fecha[] = []
   for (const fecha of fechas) {
+    const decision = decisiones[fecha]
+    if (decision?.accion === 'borrar' && decision.momento >= exportado) continue
     const traidas = delArchivo.get(fecha)!
     const guardado = dias[fecha]
     const iguales = guardado && JSON.stringify(guardado.series) === JSON.stringify(traidas)
@@ -45,17 +57,30 @@ export function fusionar(historial: Historial, { series, exportado }: Carga): Fu
     if (!guardado) nuevos.push(fecha)
     else if (!iguales) cambiados.push(fecha)
     dias[fecha] = { exportado, series: traidas }
+    if (decision && decision.momento < exportado) delete decisiones[fecha] // volvió a aparecer: ya no hay duda
   }
 
-  const ultimoCubierto = exportado.slice(0, 10)
-  const ausentes = Object.keys(historial.dias)
-    .filter((f) => f >= fechas[0] && f <= ultimoCubierto && !delArchivo.has(f) && historial.dias[f].exportado < exportado)
-    .sort()
-  return { historial: { dias, cubiertoHasta: mayor(historial.cubiertoHasta, ultimoCubierto) }, nuevos, cambiados, conservados, ausentes }
+  const exports = [...historial.exports.filter((e) => e.exportado !== exportado), { desde: fechas[0], exportado }]
+    .sort((a, b) => a.exportado.localeCompare(b.exportado))
+  const resultado = { dias, exports, decisiones }
+  const ausentes = buscarAusentes(resultado)
+  return { historial: resultado, nuevos: nuevos.filter((f) => !ausentes.includes(f)), cambiados, conservados, ausentes }
 }
 
+function decidir(historial: Historial, fechas: Fecha[], accion: 'borrar' | 'conservar'): Historial {
+  const nuevas = Object.fromEntries(fechas.map((fecha) => [fecha, { accion, momento: ultimoExport(historial) }]))
+  return { ...historial, decisiones: { ...historial.decisiones, ...nuevas } }
+}
+
+/** Quita esos días. Un export viejo no los regresa; uno más reciente que los traiga, sí. */
 export function borrarDias(historial: Historial, fechas: Fecha[]): Historial {
-  return { ...historial, dias: Object.fromEntries(Object.entries(historial.dias).filter(([fecha]) => !fechas.includes(fecha))) }
+  const dias = Object.fromEntries(Object.entries(historial.dias).filter(([fecha]) => !fechas.includes(fecha)))
+  return decidir({ ...historial, dias }, fechas, 'borrar')
+}
+
+/** Deja esos días aunque MacroFactor ya no los traiga, y no vuelve a preguntar. */
+export function conservarDias(historial: Historial, fechas: Fecha[]): Historial {
+  return decidir(historial, fechas, 'conservar')
 }
 
 export function seriesDe(historial: Historial): Serie[] {
@@ -70,5 +95,6 @@ export function diasSinMarcar(historial: Historial, marcas: Marca[], reglas: Reg
 
 /** MacroFactor solo exporta 4 semanas: hay que subir otro archivo antes de que se pierdan días. */
 export function debeExportar(historial: Historial, hoy: Fecha, reglas: Reglas = REGLAS): boolean {
-  return historial.cubiertoHasta !== null && diasEntre(historial.cubiertoHasta, hoy) >= reglas.diasParaAvisarExport
+  const ultimo = ultimoExport(historial)
+  return ultimo !== '' && diasEntre(ultimo.slice(0, 10), hoy) >= reglas.diasParaAvisarExport
 }

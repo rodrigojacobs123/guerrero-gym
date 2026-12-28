@@ -23,12 +23,15 @@ test('el orden de las columnas no importa y dos series idénticas se conservan',
   expect(series[0]).toMatchObject({ fecha: '2026-12-28', peso: 60, reps: 10, rir: null })
 })
 
-test('la fecha del export sale del nombre o, si cambió, del último día', async () => {
-  const libro = await excel(['2026-12-28', '2026-12-27'].map((Date) => ({ Date, Exercise: 'P', 'Set Type': 'Standard Set', Reps: 1 })))
-  expect((await leerExcel(libro, 'MacroFactor-20261229160325 (1).xlsx')).exportado).toBe('2026-12-29T16:03:25')
-  expect((await leerExcel(libro, 'mi archivo.xlsx')).exportado).toBe('2026-12-28T00:00:00')
-  // Un número de 14 cifras que no es una fecha no se usa.
-  expect((await leerExcel(libro, 'IMG-99999999999999.xlsx')).exportado).toBe('2026-12-28T00:00:00')
+const dosDias = ['2026-12-28', '2026-12-27'].map((Date) => ({ Date, Exercise: 'P', 'Set Type': 'Standard Set', Reps: 1 }))
+test('la hora del export sale del nombre y, si se renombró, de dentro del archivo', async () => {
+  const libro = await excel(dosDias, { creado: '2026-12-28T21:15:30.514898' })
+  const exportado = async (nombre: string) => (await leerExcel(libro, nombre)).exportado
+  expect(await exportado('MacroFactor-20261229160325 (1).xlsx')).toBe('2026-12-29T16:03:25')
+  expect(await exportado('gym enero.xlsx')).toBe('2026-12-28T21:15:30')
+  expect(await exportado('MacroFactor-99999999999999.xlsx')).toBe('2026-12-28T21:15:30')
+  // Un nombre anterior a lo que trae el archivo no puede ser cierto.
+  expect(await exportado('MacroFactor-20261202080000.xlsx')).toBe('2026-12-28T21:15:30')
 })
 
 const problemas: [string, () => Promise<Blob>, string][] = [
@@ -39,6 +42,7 @@ const problemas: [string, () => Promise<Blob>, string][] = [
   ['fecha rara', () => excel([{ Date: 'ayer', Exercise: 'P', 'Set Type': 'Standard Set', Reps: 1 }]), 'No entiendo la fecha de la fila 2: "ayer".'],
   ['fecha imposible', () => excel([{ Date: '2026-02-31', Exercise: 'P', 'Set Type': 'Standard Set', Reps: 1 }]), 'No entiendo la fecha de la fila 2: "2026-02-31".'],
   ['peso con texto', () => excel([{ Date: '2026-12-28', Exercise: 'P', 'Set Type': 'Standard Set', 'Weight (kg)': 'mucho', Reps: 1 }]), 'No entiendo "Weight (kg)" en la fila 2: "mucho".'],
+  ['sin hora de export', () => excel(dosDias, { creado: null }), 'No sé cuándo se exportó este archivo. Sube el original de MacroFactor, sin abrirlo ni guardarlo en otra app.'],
   ['sin ejercicio', () => excel([{ Date: '2026-12-28', 'Set Type': 'Standard Set', Reps: 1 }]), 'Falta el ejercicio en la fila 2.'],
 ]
 test.each(problemas)('explica el problema: %s', async (_, crear, mensaje) => {
