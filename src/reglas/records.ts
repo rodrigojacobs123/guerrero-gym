@@ -1,7 +1,7 @@
 import { REGLAS, type Reglas } from './config.ts'
 import type { RecordPersonal, Serie, Sesion } from './tipos.ts'
 
-const CALENTAMIENTO = 'Warm-Up Set'
+export const CALENTAMIENTO = 'Warm-Up Set'
 const MARGEN = 1e-9 // las cuentas con decimales nunca salen exactas
 
 /** Fórmula de Epley. Con 1 rep es el peso; con demasiadas reps no se puede estimar. */

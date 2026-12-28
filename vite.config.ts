@@ -16,6 +16,6 @@ export default defineConfig({
     watch: { ignored: ['**/privado/**', '**/.venv/**', '**/capturas/**'] },
   },
   test: {
-    include: ['src/**/*.test.ts', 'vite/**/*.test.ts', 'scripts/**/*.test.mjs'],
+    include: ['src/**/*.test.ts', 'vite/**/*.test.ts', 'scripts/**/*.test.{mjs,ts}'],
   },
 })
