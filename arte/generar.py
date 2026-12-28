@@ -42,7 +42,7 @@ def cargar_lote(nombre: str, forma: int, privado: Path) -> dict:
     ]
     return {
         "nombre": nombre,
-        "fase": datos["fase"],
+        "fase": f"forma{forma}",
         "calidad": lote["calidad"],
         "referencias": [privado / r for r in lote.get("referencias", [])],
         "imagenes": imagenes,

@@ -94,6 +94,7 @@ export class Guerrero {
 
   /** Los brazos no llegan a la orilla, así que se aprovecha el ancho; arriba queda aire para el aura. */
   private acomodar = () => {
+    if (this.destruido) return
     const { width, height } = this.app.screen
     this.fondo.ajustar(width, height)
     const escala = Math.min(width / (ANCHO * 0.76), height / (ALTO * 1.07))
@@ -123,11 +124,14 @@ export class Guerrero {
 
   /** En pausa nadie dibuja solo: cada cambio se muestra al momento. */
   private redibujar() {
+    // Al cambiar de arte, la pantalla todavía puede hablarle al guerrero anterior.
+    if (this.destruido) return
     this.actualizar()
     if (this.pausado) this.app.render()
   }
 
   private mostrarEfectos() {
+    if (this.destruido) return
     this.particulas.vista.visible = !this.reducido
     this.rayos.vista.visible = this.conRayos && !this.reducido
   }
@@ -189,6 +193,7 @@ export class Guerrero {
 
   /** Lleva las zonas indicadas a su nivel; las demás se quedan como estaban. */
   fijarNiveles(niveles: Niveles, segundos = 1.2) {
+    if (this.destruido) return
     const destino = Object.fromEntries(
       (Object.entries(niveles) as [Zona, number][]).map(([zona, n]) => [zona, Number.isFinite(n) ? n : 0]),
     )
@@ -238,6 +243,7 @@ export class Guerrero {
 
   /** Detiene la animación, por ejemplo cuando la app no está a la vista. */
   pausar(activo: boolean) {
+    if (this.destruido) return
     this.pausado = activo
     this.proximoParpadeo?.paused(activo)
     if (activo) this.app.stop()

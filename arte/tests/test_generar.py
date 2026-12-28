@@ -134,13 +134,16 @@ def test_un_rechazo_claro_no_cuenta_como_gasto(codigo, gasto, tmp_path, cliente_
 
 def test_cada_forma_usa_sus_instrucciones_y_su_carpeta(cliente_falso, privado):
     ejemplo = (privado / "lotes/forma1.toml").read_text()
-    (privado / "lotes/forma2.toml").write_text(ejemplo.replace("flat two-tone", "electric").replace("forma1", "forma2"))
+    (privado / "lotes/forma2.toml").write_text(ejemplo.replace("flat two-tone", "electric"))
     (privado / "foto/lista").mkdir(parents=True)
     (privado / "foto/lista/cara.jpg").write_bytes(b"inventada")
     main(["--forma", "2", "borradores", "--si"], cliente=cliente_falso, privado=privado)
     assert "electric" in cliente_falso.pedidos[0]["prompt"]
     assert len(list((privado / "borradores/forma2").glob("borradores-*.png"))) == 6
     assert not (privado / "borradores/forma1").exists()
+    # El tope por forma sigue a --forma, no a lo que diga un archivo copiado.
+    registro = Registro(privado / "gasto.csv")
+    assert registro.total("forma2") > 0 and registro.total("forma1") == 0
 
 
 def test_el_tope_por_forma_detiene_el_lote(cliente_falso, privado):

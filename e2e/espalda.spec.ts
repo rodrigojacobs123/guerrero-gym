@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { abrirApp, enMexico } from './app'
-import { cambios, foto, type Caja } from './ayudas'
+import { cambios, congelar, foto, type Caja } from './ayudas'
 import { mesInventado } from './datos'
 
 const TORSO: Caja = [0.35, 0.2, 0.65, 0.48]
@@ -34,6 +34,24 @@ test('al girar conserva los niveles y el aura', async ({ page }) => {
   expect(await leer()).toEqual(antes)
 })
 
+test('de espaldas se dibuja con el músculo que ya tenía', async ({ page }) => {
+  await abrirApp(page)
+  await page.waitForTimeout(1500) // la app acomoda el músculo al abrir; aquí solo cuenta lo que haga la vuelta
+  const HOMBRO: Caja = [0.22, 0.2, 0.37, 0.31]
+  const hombros = (nivel: number) => page.evaluate((n) => window.guerrero!.fijarNiveles({ hombros: n }, 0), nivel)
+  await hombros(5)
+  await verEspalda(page).click()
+  await hastaVer(page, 'espalda')
+  await expect.poll(() => page.evaluate(() => { const { ancho, alto } = window.guerrero!.encuadre(); return ancho / alto })).toBeCloseTo(2 / 3, 3)
+  await congelar(page)
+  await page.evaluate(() => window.guerrero!.fijarMovimientoReducido(true))
+  const alLlegar = await foto(page)
+  await hombros(5)
+  expect(await cambios(page, alLlegar, await foto(page), HOMBRO)).toBeLessThan(0.001)
+  await hombros(0)
+  expect(await cambios(page, alLlegar, await foto(page), HOMBRO)).toBeGreaterThan(0.1)
+})
+
 test('sin el arte de la espalda, el botón no aparece', async ({ page }) => {
   await abrirApp(page, { espalda: false })
   await page.waitForTimeout(500)
@@ -51,11 +69,11 @@ for (const reducido of [false, true]) {
       const boton = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Ver espalda')!
       const medidas = [window.guerrero!.encuadre().ancho]
       boton.click()
-      const fin = Date.now() + 1500
-      while (Date.now() < fin) {
+      // Hasta que termine, tarde lo que tarde; si nunca termina, la prueba se vence sola.
+      do {
         await new Promise(requestAnimationFrame)
         medidas.push(window.guerrero!.encuadre().ancho)
-      }
+      } while (window.guerrero!.vistaActual() !== 'espalda' || medidas.at(-1)! < medidas[0] - 0.05)
       return medidas
     })
     await hastaVer(page, 'espalda')
@@ -88,7 +106,20 @@ test('girar muchas veces no acumula imágenes en la gráfica', async ({ page }) 
       if (textura) vivas.delete(textura)
       deleteTexture.call(this, textura)
     }
-    Object.assign(window, { vivas })
+    // Cada imagen abierta ocupa unos 6 MB aunque su textura ya no exista.
+    const abiertas = new Set<ImageBitmap>()
+    const abrir = window.createImageBitmap
+    window.createImageBitmap = (async (...datos: Parameters<typeof abrir>) => {
+      const imagen = await abrir.apply(window, datos)
+      abiertas.add(imagen)
+      return imagen
+    }) as typeof abrir
+    const cerrar = ImageBitmap.prototype.close
+    ImageBitmap.prototype.close = function () {
+      abiertas.delete(this)
+      cerrar.call(this)
+    }
+    Object.assign(window, { vivas, abiertas })
   })
   await abrirApp(page)
   const girar = (veces: number) => page.evaluate(async (veces) => {
@@ -101,8 +132,12 @@ test('girar muchas veces no acumula imágenes en la gráfica', async ({ page }) 
       await new Promise(requestAnimationFrame)
     }
     await new Promise((listo) => setTimeout(listo, 200))
-    return (window as unknown as { vivas: Set<WebGLTexture> }).vivas.size
+    const { vivas, abiertas } = window as unknown as { vivas: Set<unknown>; abiertas: Set<unknown> }
+    return { texturas: vivas.size, imagenes: abiertas.size }
   }, veces)
   const pocas = await girar(1)
-  expect(await girar(9)).toBe(pocas)
+  expect(pocas.imagenes).toBe(5) // las del frente, que es lo que está a la vista
+  expect(await girar(9)).toEqual(pocas)
+  await page.evaluate(() => window.guerrero!.destruir())
+  expect(await page.evaluate(() => (window as unknown as { abiertas: Set<unknown> }).abiertas.size)).toBe(0)
 })

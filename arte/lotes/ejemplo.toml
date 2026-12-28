@@ -1,6 +1,5 @@
 # Ejemplo de instrucciones para generar arte. Cópialo a privado/lotes/forma1.toml y escribe ahí las tuyas:
 # las reales describen a una persona y no se publican. Las referencias son rutas dentro de privado/.
-fase = "forma1"
 
 comun = """
 Original anime-style warrior, full body, head to feet visible, centered. Transparent background.
