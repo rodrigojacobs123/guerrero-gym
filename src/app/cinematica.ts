@@ -1,0 +1,33 @@
+/** La forma más alta que se puede dibujar, sin pasar de la alcanzada. Sin arte de ninguna, la 1. */
+export const formaVisible = (alcanzada: number, conArte: number[]) =>
+  Math.max(1, ...conArte.filter((forma) => forma <= alcanzada))
+
+/** La evolución que falta enseñar. Espera a que esté el arte; si se saltó alguna, solo la última. */
+export const cinematicaPendiente = (alcanzada: number, visible: number, vista: number) =>
+  visible === alcanzada && visible > vista ? visible : null
+
+const FALTAN_POCOS = 2
+
+/** Primero la que se está usando, luego las anteriores y al final la siguiente, si ya viene cerca. */
+export function formasPorBajar(alcanzada: number, puntosQueFaltan: number | null): number[] {
+  const formas = Array.from({ length: alcanzada }, (_, i) => alcanzada - i)
+  return puntosQueFaltan !== null && puntosQueFaltan <= FALTAN_POCOS ? [...formas, alcanzada + 1] : formas
+}
+
+type Espera = {
+  alcanzada: number
+  visible: number
+  descargando: boolean
+  /** Ya se buscó en el repositorio y no estaba. */
+  buscada: boolean
+  conToken: boolean
+}
+
+export function textoDeEspera({ alcanzada, visible, descargando, buscada, conToken }: Espera): string | null {
+  if (visible >= alcanzada) return null
+  const motivo = !conToken ? 'Conecta tu repositorio en Ajustes para verla.'
+    : descargando ? 'Descargando su dibujo…'
+    : buscada ? 'Su dibujo todavía no está en tu repositorio.'
+    : 'Conéctate a internet para verla.'
+  return `Alcanzaste la forma ${alcanzada}. ${motivo}`
+}

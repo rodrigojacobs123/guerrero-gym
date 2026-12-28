@@ -7,13 +7,17 @@ export interface Almacen {
   cambiar(cambio: (g: Guardado) => Guardado): Promise<Guardado>
   leerToken(): Promise<string | null>
   guardarToken(token: string | null): Promise<void>
+  /** La forma más alta cuya evolución ya se vio en este teléfono. Al empezar, la 1. */
+  leerCinematicaVista(): Promise<number>
+  guardarCinematicaVista(forma: number): Promise<void>
   leerArte(ruta: string): Promise<{ sha: string; archivo: Blob } | null>
   /** Todo en una transacción: o quedan todos los archivos o ninguno. */
   guardarArte(archivos: { ruta: string; sha: string; archivo: Blob }[]): Promise<void>
 }
 
 interface Esquema extends DBSchema {
-  datos: { key: 'guardado'; value: Guardado }
+  // Comparten cajón para no tener que migrar la base de los teléfonos que ya la usan.
+  datos: { key: 'guardado' | 'cinematica'; value: Guardado | number }
   secreto: { key: 'token'; value: string }
   arte: { key: string; value: { sha: string; tipo: string; bytes: ArrayBuffer } }
 }
@@ -41,11 +45,11 @@ export async function abrirAlmacen(nombre = 'guerrero'): Promise<Almacen> {
   }
 
   return {
-    leer: () => usar(async (bd) => (await bd.get('datos', 'guardado')) ?? VACIO),
+    leer: () => usar(async (bd) => (await bd.get('datos', 'guardado') as Guardado | undefined) ?? VACIO),
     cambiar: (cambio) => usar(async (bd) => {
       const tx = bd.transaction('datos', 'readwrite')
       try {
-        const antes = (await tx.store.get('guardado')) ?? VACIO
+        const antes = (await tx.store.get('guardado') as Guardado | undefined) ?? VACIO
         const despues = cambio(antes)
         if (despues !== antes) await tx.store.put(despues, 'guardado')
         await tx.done
@@ -60,6 +64,13 @@ export async function abrirAlmacen(nombre = 'guerrero'): Promise<Almacen> {
     guardarToken: (token) => usar(async (bd) => {
       if (token === null) await bd.delete('secreto', 'token')
       else await bd.put('secreto', token, 'token')
+    }),
+    leerCinematicaVista: () => usar(async (bd) => (await bd.get('datos', 'cinematica') as number | undefined) ?? 1),
+    guardarCinematicaVista: (forma) => usar(async (bd) => {
+      const tx = bd.transaction('datos', 'readwrite')
+      const antes = (await tx.store.get('cinematica') as number | undefined) ?? 1
+      if (forma > antes) await tx.store.put(forma, 'cinematica')
+      await tx.done
     }),
     leerArte: (ruta) => usar(async (bd) => {
       const guardado = await bd.get('arte', ruta)

@@ -68,3 +68,14 @@ test('si iOS corta la base a media escritura, repite el cambio', async () => {
   vi.restoreAllMocks()
   expect(aDatos(await a.leer()).marcas).toHaveLength(1)
 })
+
+test('recuerda la última cinemática vista, sin retroceder ni tocar los datos', async () => {
+  const a = await abrirAlmacen('cinematica')
+  expect(await a.leerCinematicaVista()).toBe(1)
+  await a.guardarCinematicaVista(3)
+  await a.guardarCinematicaVista(2)
+  await a.cambiar((g) => marcar(g, '2027-01-04', lunes))
+  const otra = await abrirAlmacen('cinematica')
+  expect(await otra.leerCinematicaVista()).toBe(3)
+  expect(aDatos(await otra.leer()).marcas).toHaveLength(1)
+})
