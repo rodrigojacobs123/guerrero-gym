@@ -157,3 +157,7 @@ button.aviso {
     min-height: 56px;
   }
 }
+
+.inicio[inert] {
+  visibility: hidden;
+}

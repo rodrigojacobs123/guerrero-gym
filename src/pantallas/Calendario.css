@@ -1,0 +1,81 @@
+.calendario header {
+  display: grid;
+  grid-template-columns: 1fr 48px 48px;
+  align-items: center;
+  margin-right: -10px;
+}
+
+.calendario table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: separate;
+  border-spacing: 4px 10px;
+  table-layout: fixed;
+}
+
+.calendario th {
+  color: var(--bruma);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.calendario thead td,
+.calendario .resultado {
+  width: 78px;
+}
+
+.calendario td {
+  padding: 0;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendario td > span {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  transform: skewX(-12deg);
+  background: var(--acero);
+}
+
+.calendario td[data-pasado]:not([data-marcado]) > span {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--acero);
+  color: var(--bruma);
+}
+
+.calendario td[data-marcado] > span {
+  background: var(--oro);
+  color: #1a1203;
+  font-weight: 700;
+}
+
+.calendario td[aria-current]:not([data-marcado]) > span {
+  box-shadow: inset 0 0 0 2px var(--rayo);
+}
+
+.calendario td[data-otro] > span {
+  opacity: 0.55;
+}
+
+.calendario .resultado {
+  padding-left: 8px;
+  color: var(--bruma);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.calendario .resultado strong {
+  display: block;
+  color: var(--hueso);
+  font-size: 19px;
+}
+
+.calendario tr[data-estado='cumplida'] .resultado,
+.calendario tr[data-estado='cumplida'] strong {
+  color: var(--oro);
+}

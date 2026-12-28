@@ -5,6 +5,12 @@
   grid-template-rows: minmax(0, 1fr) auto;
 }
 
+.escritorio {
+  position: relative;
+  display: grid;
+  min-height: 0;
+}
+
 .app button {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;

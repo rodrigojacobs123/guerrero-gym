@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { BarraInferior, type Pestana } from '../componentes/BarraInferior'
+import { Calendario } from '../pantallas/Calendario'
 import { Inicio } from '../pantallas/Inicio'
+import '../pantallas/Pantalla.css'
 import './App.css'
 import { ContextoGuerrero, iniciarGuerrero } from './usarGuerrero'
 
@@ -15,7 +17,10 @@ export function App() {
     <ContextoGuerrero value={app}>
       <main className="app">
         {/* Inicio sigue montado detrás de las demás: volver a crear al guerrero tarda y gasta memoria. */}
-        <Inicio activa={pantalla === 'inicio'} irA={setPantalla} />
+        <div className="escritorio">
+          <Inicio activa={pantalla === 'inicio'} irA={setPantalla} />
+          {pantalla === 'calendario' && <Calendario />}
+        </div>
         <BarraInferior actual={pantalla === 'ajustes' ? null : pantalla} alCambiar={setPantalla} />
       </main>
     </ContextoGuerrero>
