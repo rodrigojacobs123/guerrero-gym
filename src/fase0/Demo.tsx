@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { NOMBRE_ZONA } from '../app/textos'
+import { carpetaDe } from '../datos/arte'
 import { ArteFaltante, Guerrero } from '../guerrero/Guerrero'
+import type { Zona } from '../reglas/tipos'
 import './demo.css'
 
 const SEGUNDOS_CRECER = 6
+const ZONAS = Object.keys(NOMBRE_ZONA) as Zona[]
+const todasEn = (nivel: number) => Object.fromEntries(ZONAS.map((z) => [z, nivel])) as Record<Zona, number>
 const REDUCIR = '(prefers-reduced-motion: reduce)'
 
 interface PropsDeslizador {
@@ -41,17 +46,27 @@ export function Demo() {
   const escenario = useRef<HTMLDivElement>(null)
   const [guerrero, setGuerrero] = useState<Guerrero | null>(null)
   const [error, setError] = useState('')
-  const [niveles, setNiveles] = useState({ hombros: 0, espalda: 0 })
+  const [niveles, setNiveles] = useState(() => todasEn(0))
+  const [zona, setZona] = useState<Zona>('hombros')
   const [creciendo, setCreciendo] = useState(false)
   const [aura, setAura] = useState(50)
   const [rayos, setRayos] = useState(false)
   const [reducido, setReducido] = useState(() => matchMedia(REDUCIR).matches)
   const [fps, setFps] = useState(0)
-  const forma = new URLSearchParams(location.search).get('forma') ?? 'forma1'
+  const parametros = new URLSearchParams(location.search)
+  const forma = parametros.get('forma') ?? 'forma1'
+  const vista = parametros.get('vista') === 'espalda' ? 'espalda' : 'frente'
 
   useEffect(() => {
     let vigente = true
-    const creacion = Guerrero.crear(escenario.current!, (archivo) => `/arte-privado/${forma}/${archivo}`)
+    const creacion = Guerrero.crear(escenario.current!, {
+      vista,
+      fuente: async (archivo) => {
+        const respuesta = await fetch(`/arte-privado/${carpetaDe(forma, vista)}/${archivo}`)
+        if (!respuesta.ok) throw new Error(archivo)
+        return respuesta.blob()
+      },
+    })
     creacion.then(
       (nuevo) => {
         if (!vigente) return
@@ -65,7 +80,7 @@ export function Demo() {
       setGuerrero(null)
       creacion.then((nuevo) => nuevo.destruir(), () => {})
     }
-  }, [forma])
+  }, [forma, vista])
 
   useEffect(() => guerrero?.fijarAura(aura / 100), [guerrero, aura])
   useEffect(() => guerrero?.fijarRayos(rayos), [guerrero, rayos])
@@ -89,18 +104,19 @@ export function Demo() {
     return () => clearInterval(reloj)
   }, [guerrero])
 
-  // Mientras crece, los deslizadores siguen al guerrero.
+  // Mientras crece, el deslizador sigue al guerrero.
   useEffect(() => {
     if (!guerrero || !creciendo) return
     const reloj = setInterval(() => {
-      const { hombros = 0, espalda = 0 } = guerrero.nivelesActuales()
-      setNiveles({ hombros: Math.round(hombros), espalda: Math.round(espalda) })
-      if (hombros === 5 && espalda === 5) setCreciendo(false)
+      const actuales = { ...todasEn(0), ...guerrero.nivelesActuales() }
+      for (const z of ZONAS) actuales[z] = Math.round(actuales[z])
+      setNiveles(actuales)
+      if (ZONAS.every((z) => guerrero.nivelesActuales()[z] === 5)) setCreciendo(false)
     }, 100)
     return () => clearInterval(reloj)
   }, [guerrero, creciendo])
 
-  const cambiarNivel = (zona: 'hombros' | 'espalda', nivel: number) => {
+  const cambiarNivel = (nivel: number) => {
     const nuevos = { ...niveles, [zona]: nivel }
     setCreciendo(false)
     setNiveles(nuevos)
@@ -108,9 +124,9 @@ export function Demo() {
   }
 
   const verCrecer = () => {
-    guerrero?.fijarNiveles({ hombros: 0, espalda: 0 }, 0)
-    guerrero?.fijarNiveles({ hombros: 5, espalda: 5 }, SEGUNDOS_CRECER)
-    setNiveles({ hombros: 0, espalda: 0 })
+    guerrero?.fijarNiveles(todasEn(0), 0)
+    guerrero?.fijarNiveles(todasEn(5), SEGUNDOS_CRECER)
+    setNiveles(todasEn(0))
     setCreciendo(true)
   }
 
@@ -126,13 +142,15 @@ export function Demo() {
       )}
 
       <section className="panel" aria-label="Controles de prueba">
+        <div className="zona">
+          <label htmlFor="control-zona">Zona</label>
+          <select id="control-zona" value={zona} onChange={(e) => setZona(e.target.value as Zona)}>
+            {ZONAS.map((z) => <option key={z} value={z}>{NOMBRE_ZONA[z]}</option>)}
+          </select>
+        </div>
         <Deslizador
-          nombre="Hombros" tipo="musculo" valor={niveles.hombros} maximo={5} inactivo={inactivo}
-          texto={`${niveles.hombros} de 5`} alCambiar={(n) => cambiarNivel('hombros', n)}
-        />
-        <Deslizador
-          nombre="Espalda" tipo="musculo" valor={niveles.espalda} maximo={5} inactivo={inactivo}
-          texto={`${niveles.espalda} de 5`} alCambiar={(n) => cambiarNivel('espalda', n)}
+          nombre="Nivel" tipo="musculo" valor={niveles[zona]} maximo={5} inactivo={inactivo}
+          texto={`${niveles[zona]} de 5`} alCambiar={cambiarNivel}
         />
         <Deslizador
           nombre="Aura" tipo="aura" valor={aura} maximo={100} inactivo={inactivo}

@@ -39,6 +39,30 @@
     calc(env(safe-area-inset-left) + 20px);
 }
 
+.zona {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+}
+
+.zona label {
+  font-weight: 600;
+}
+
+.zona select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 46px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(45deg, transparent 50%, var(--bruma) 50%) calc(100% - 18px) 50% / 7px 7px no-repeat, var(--acero);
+  color: var(--hueso);
+  font: inherit;
+}
+
 .deslizador {
   --color: var(--oro);
   display: grid;
@@ -151,7 +175,7 @@
   opacity: 0.4;
 }
 
-:is(.crecer, .panel input):focus-visible {
+:is(.crecer, .panel input, .panel select):focus-visible {
   outline: 3px solid var(--hueso);
   outline-offset: 2px;
 }

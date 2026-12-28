@@ -15,7 +15,7 @@ async function preparar(version = 'v1') {
 const descargas = (github: ReturnType<typeof crearGitHubFalso>) => github.pedidos.filter((p) => p.ruta.startsWith('contents/')).map((p) => p.ruta)
 const texto = async (almacen: Awaited<ReturnType<typeof abrirAlmacen>>, archivo: string) => {
   const fuente = await arteGuardado(almacen, 'forma1', 'frente')
-  return fuente && (await fetch(await fuente(archivo))).text()
+  return fuente && (await fuente(archivo)).text()
 }
 
 test('sin nada guardado no hay arte; al descargarlo queda en el teléfono', async () => {
@@ -65,7 +65,7 @@ test('cada vista se baja y se guarda por separado', async () => {
   expect(await actualizarArte(almacen, repo, 'forma1', 'espalda')).toBe(true)
   expect(await arteGuardado(almacen, 'forma1', 'frente')).toBeNull()
   const fuente = await arteGuardado(almacen, 'forma1', 'espalda')
-  expect(await (await fetch(fuente!('pelo.webp'))).text()).toBe('pelo.webp atrás')
+  expect(await (await fuente!('pelo.webp')).text()).toBe('pelo.webp atrás')
 })
 
 test('el arte png anterior sigue sirviendo hasta que baja el nuevo', async () => {

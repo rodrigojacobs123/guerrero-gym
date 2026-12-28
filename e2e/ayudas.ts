@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test'
+import { simularToques } from './app.ts'
 
 /** Zona en coordenadas de 0 a 1 sobre la ilustración. */
 export type Caja = [number, number, number, number]
 
 export async function abrir(page: Page, ruta = '/?forma=prueba'): Promise<string[]> {
+  simularToques(page)
   const errores: string[] = []
   page.on('console', (m) => m.type() === 'error' && errores.push(m.text()))
   page.on('pageerror', (e) => errores.push(String(e)))

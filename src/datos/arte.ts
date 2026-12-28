@@ -15,14 +15,14 @@ const rutaDe = (forma: string, vista: Vista, archivo: string) => `arte/${carpeta
 const enPng = (archivo: string) => archivo.replace('.webp', '.png')
 
 /** El arte que ya está en el teléfono, listo para dibujar. null si falta algún archivo. */
-export async function arteGuardado(almacen: Almacen, forma: string, vista: Vista): Promise<((archivo: string) => string) | null> {
+export async function arteGuardado(almacen: Almacen, forma: string, vista: Vista): Promise<((archivo: string) => Blob) | null> {
   const leer = (nombre: (archivo: string) => string) =>
     Promise.all(ARCHIVOS[vista].map((archivo) => almacen.leerArte(rutaDe(forma, vista, nombre(archivo)))))
   let guardados = await leer((archivo) => archivo)
   if (guardados.some((g) => !g)) guardados = await leer(enPng)
   if (guardados.some((g) => !g)) return null
-  const direcciones = Object.fromEntries(guardados.map((g, i) => [ARCHIVOS[vista][i], URL.createObjectURL(g!.archivo)]))
-  return (archivo) => direcciones[archivo]
+  const archivos = Object.fromEntries(guardados.map((g, i) => [ARCHIVOS[vista][i], g!.archivo]))
+  return (archivo) => archivos[archivo]
 }
 
 /** Baja del repo privado solo lo que cambió. Dice si hay arte nuevo en el teléfono. */

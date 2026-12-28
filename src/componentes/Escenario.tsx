@@ -1,6 +1,8 @@
 import gsap from 'gsap'
 import { useEffect, useRef, useState } from 'react'
-import { ArteFaltante, Guerrero, type FuenteDeArte } from '../guerrero/Guerrero'
+import type { Fuentes } from '../app/usarArte'
+import type { Vista } from '../datos/arte'
+import { ArteFaltante, Guerrero } from '../guerrero/Guerrero'
 import type { Niveles } from '../guerrero/tipos'
 import './Escenario.css'
 
@@ -8,8 +10,7 @@ const REDUCIR = '(prefers-reduced-motion: reduce)'
 const SIN_ARTE = 'Aún no está el arte de tu guerrero.'
 
 type Props = {
-  /** null si todavía no hay arte en el teléfono; undefined mientras se busca. */
-  fuente: FuenteDeArte | null | undefined
+  fuentes: Fuentes
   /** Está bajando del repo privado. */
   descargando: boolean
   niveles: Niveles
@@ -21,27 +22,28 @@ type Props = {
   destello: number
 }
 
-export function Escenario({ fuente, descargando, niveles, aura, activo, destello }: Props) {
+export function Escenario({ fuentes: { frente, espalda }, descargando, niveles, aura, activo, destello }: Props) {
   const caja = useRef<HTMLDivElement>(null)
   const [guerrero, setGuerrero] = useState<Guerrero | null>(null)
   const [mensaje, setMensaje] = useState('')
+  const [vista, setVista] = useState<Vista>('frente')
 
   useEffect(() => {
-    if (!fuente) return setMensaje(fuente === null ? SIN_ARTE : '')
+    if (!frente) return setMensaje(frente === null ? SIN_ARTE : '')
     let vigente = true
     setMensaje('')
-    const creacion = Guerrero.crear(caja.current!, fuente)
+    setVista('frente')
+    const creacion = Guerrero.crear(caja.current!, { fuente: frente, vista: 'frente' })
     creacion.then((nuevo) => {
       if (!vigente) return
       setGuerrero(nuevo)
-      if (import.meta.env.DEV) window.guerrero = nuevo
     }, (e: Error) => vigente && setMensaje(e instanceof ArteFaltante ? SIN_ARTE : e.message))
     return () => {
       vigente = false
       setGuerrero(null)
       creacion.then((nuevo) => nuevo.destruir(), () => {})
     }
-  }, [fuente])
+  }, [frente])
 
   useEffect(() => {
     if (!guerrero) return
@@ -77,9 +79,25 @@ export function Escenario({ fuente, descargando, niveles, aura, activo, destello
     }
   }, [guerrero, aura, destello])
 
+  // Al final: quien lo encuentre aquí ya tiene aplicado todo lo de arriba.
+  useEffect(() => {
+    if (guerrero && import.meta.env.DEV) window.guerrero = guerrero
+  }, [guerrero])
+
+  const puedeGirar = guerrero !== null && Boolean(frente && espalda)
+  const girar = () => {
+    if (!guerrero || !frente || !espalda) return
+    const nueva = vista === 'frente' ? 'espalda' : 'frente'
+    setVista(nueva)
+    guerrero.cambiarVista(nueva === 'frente' ? frente : espalda, nueva).catch(() => setVista(guerrero.vistaActual()))
+  }
+
   return (
     <div className="escena">
-      <div className="lienzo" ref={caja} />
+      <div className="lienzo" ref={caja} onClick={puedeGirar ? girar : undefined} />
+      {puedeGirar && (
+        <button type="button" className="girar" onClick={girar}>{vista === 'frente' ? 'Ver espalda' : 'Ver frente'}</button>
+      )}
       {mensaje && <p>{mensaje === SIN_ARTE && descargando ? 'Descargando a tu guerrero…' : mensaje}</p>}
     </div>
   )

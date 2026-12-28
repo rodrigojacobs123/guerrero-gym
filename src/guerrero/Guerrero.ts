@@ -1,23 +1,18 @@
 import gsap from 'gsap'
-import { Application, Assets, Buffer, BufferUsage, Container, Mesh, MeshGeometry, Shader, Texture } from 'pixi.js'
-import { ALTO, ANCHO, crearAura, crearFondo, crearParticulas, crearRayos, type Aura, type Efecto } from './efectos'
-import { calcularMezcla, crearRejilla, uvMusculoso } from './malla'
-import { CUERPO, PELO } from './shaders'
+import { Application, Container } from 'pixi.js'
+import type { Vista } from '../datos/arte'
 import type { Zona } from '../reglas/tipos'
-import type { DatosZonas, Niveles, Rejilla } from './tipos'
+import { cargarArte, Cuerpo, soltarArte, type Arte, type FuenteDeArte } from './Cuerpo'
+import { ALTO, ANCHO, crearFondo, crearParticulas, crearRayos } from './efectos'
+import type { Niveles } from './tipos'
 
-const CAPAS = ['delgado', 'musculoso', 'pelo', 'ojos', 'silueta'] as const
-type Capa = (typeof CAPAS)[number]
+export { ArteFaltante, type FuenteDeArte } from './Cuerpo'
 
 const SEGUNDOS_POR_RESPIRO = 4
 const DURACION_PARPADEO = 0.16
 const PARTICULAS = 80
-
-export class ArteFaltante extends Error {
-  constructor(readonly archivo: string) {
-    super(`Falta la imagen ${archivo}`)
-  }
-}
+/** Dar la vuelta completa: la mitad para angostarse y la mitad para volver. */
+const SEGUNDOS_DE_GIRO = 0.5
 
 export class SinGrafica extends Error {
   constructor() {
@@ -25,39 +20,19 @@ export class SinGrafica extends Error {
   }
 }
 
-/** Da la dirección de cada archivo del arte; puede ser un blob: guardado en el teléfono. */
-export type FuenteDeArte = (archivo: string) => string | Promise<string>
-
-async function cargarArte(fuente: FuenteDeArte) {
-  const respuesta = await fetch(await fuente('zonas.json')).catch(() => null)
-  if (!respuesta?.ok) throw new ArteFaltante('zonas.json')
-  const datos = (await respuesta.json()) as DatosZonas
-  const pares = await Promise.all(
-    CAPAS.map(async (capa) => {
-      const textura = await Promise.resolve(fuente(`${capa}.webp`))
-        // Una dirección blob: no trae extensión; sin parser, Pixi no sabe que es una imagen.
-        .then((src) => Assets.load<Texture>({ src, parser: 'texture' }))
-        .catch(() => null)
-      if (!textura) throw new ArteFaltante(`${capa}.webp`)
-      return [capa, textura] as const
-    }),
-  )
-  return { datos, texturas: Object.fromEntries(pares) as Record<Capa, Texture> }
-}
-
 export class Guerrero {
   private readonly app = new Application()
   private readonly figura = new Container()
-  private readonly rejilla: Rejilla
   private readonly fondo = crearFondo()
   private readonly rayos = crearRayos()
   private readonly particulas = crearParticulas(PARTICULAS)
-  private efectos: Efecto[] = []
-  private auras: Aura[] = []
   private readonly niveles: Record<string, number> = {}
-  private cuerpo!: Mesh<MeshGeometry, Shader>
-  private pelo!: Mesh<MeshGeometry, Shader>
-  private mezcla!: Buffer
+  private cuerpo: Cuerpo
+  /** Ya abierto, esperando a que el guerrero termine de angostarse. */
+  private enEspera?: Arte
+  /** 1 de cara a la pantalla, 0 de canto. */
+  private readonly giro = { valor: 1 }
+  private turno: Promise<void> = Promise.resolve()
   private observador?: ResizeObserver
   private parpadeo = { valor: 0 }
   private proximoParpadeo?: gsap.core.Tween
@@ -70,18 +45,17 @@ export class Guerrero {
   private pausado = false
   private destruido = false
 
-  private constructor(private readonly datos: DatosZonas) {
-    this.rejilla = crearRejilla(datos.campo.cols, datos.campo.filas)
+  private constructor(arte: Arte) {
+    this.cuerpo = new Cuerpo(arte)
   }
 
-  static async crear(contenedor: HTMLElement, fuente: FuenteDeArte): Promise<Guerrero> {
-    const { datos, texturas } = await cargarArte(fuente)
-    const guerrero = new Guerrero(datos)
-    await guerrero.iniciar(contenedor, texturas)
+  static async crear(contenedor: HTMLElement, { fuente, vista }: { fuente: FuenteDeArte; vista: Vista }): Promise<Guerrero> {
+    const guerrero = new Guerrero(await cargarArte(fuente, vista))
+    await guerrero.iniciar(contenedor)
     return guerrero
   }
 
-  private async iniciar(contenedor: HTMLElement, texturas: Record<Capa, Texture>) {
+  private async iniciar(contenedor: HTMLElement) {
     await this.app.init({
       // En lista, para que no intente otro motor: el de respaldo no sabe dibujar mallas.
       preference: ['webgl'],
@@ -98,15 +72,7 @@ export class Guerrero {
     this.app.canvas.addEventListener('webglcontextrestored', () => this.redibujar())
     contenedor.appendChild(this.app.canvas)
 
-    this.crearCuerpo(texturas)
-    this.crearPelo(texturas)
-    const trasera = crearAura(texturas.silueta, 'trasera', this.rejilla)
-    const delantera = crearAura(texturas.silueta, 'delantera', this.rejilla)
-    this.auras = [trasera, delantera]
-    this.efectos = [trasera, delantera, this.particulas, this.rayos]
-    this.figura.addChild(
-      trasera.vista, this.cuerpo, this.pelo, delantera.vista, this.particulas.vista, this.rayos.vista,
-    )
+    this.figura.addChild(this.cuerpo.capa, this.particulas.vista, this.rayos.vista)
     this.app.stage.addChild(this.fondo.vista, this.figura)
     this.mostrarEfectos()
 
@@ -126,76 +92,33 @@ export class Guerrero {
     this.programarParpadeo()
   }
 
-  private crearCuerpo(texturas: Record<Capa, Texture>) {
-    const inicial = calcularMezcla(this.rejilla, this.datos, {})
-    const geometria = new MeshGeometry({
-      positions: inicial.posiciones,
-      uvs: this.rejilla.posiciones,
-      indices: this.rejilla.indices,
-    })
-    const usage = BufferUsage.VERTEX | BufferUsage.COPY_DST
-    const parejas = new Buffer({ data: uvMusculoso(this.rejilla, this.datos.campo), usage })
-    this.mezcla = new Buffer({ data: inicial.mezcla, usage })
-    geometria.addAttribute('aUVMusculoso', { buffer: parejas, format: 'float32x2' })
-    geometria.addAttribute('aMezcla', { buffer: this.mezcla, format: 'float32' })
-
-    this.cuerpo = new Mesh({
-      geometry: geometria,
-      shader: Shader.from({
-        gl: CUERPO,
-        resources: {
-          uDelgado: texturas.delgado.source,
-          uMusculoso: texturas.musculoso.source,
-          uOjos: texturas.ojos.source,
-          vida: { uRespiro: { value: 0, type: 'f32' }, uParpadeo: { value: 0, type: 'f32' } },
-        },
-      }),
-    })
-    this.cuerpo.scale.set(ANCHO, ALTO)
-  }
-
-  private crearPelo(texturas: Record<Capa, Texture>) {
-    this.pelo = new Mesh({
-      geometry: new MeshGeometry({
-        positions: new Float32Array(this.rejilla.posiciones),
-        uvs: new Float32Array(this.rejilla.posiciones),
-        indices: this.rejilla.indices,
-      }),
-      shader: Shader.from({
-        gl: PELO,
-        resources: {
-          uPelo: texturas.pelo.source,
-          vida: {
-            uRespiro: { value: 0, type: 'f32' },
-            uTiempo: { value: 0, type: 'f32' },
-            uViento: { value: 1, type: 'f32' },
-            uCabeza: { value: new Float32Array(this.datos.cabeza), type: 'vec4<f32>' },
-          },
-        },
-      }),
-    })
-    this.pelo.scale.set(ANCHO, ALTO)
-  }
-
   /** Los brazos no llegan a la orilla, así que se aprovecha el ancho; arriba queda aire para el aura. */
   private acomodar = () => {
     const { width, height } = this.app.screen
     this.fondo.ajustar(width, height)
     const escala = Math.min(width / (ANCHO * 0.76), height / (ALTO * 1.07))
-    this.figura.scale.set(escala)
-    this.figura.position.set((width - ANCHO * escala) / 2, (height - ALTO * escala) / 2)
+    // De canto nunca llega a cero: una figura sin ancho no se puede dibujar.
+    const ancho = escala * (this.reducido ? 1 : Math.max(0.02, this.giro.valor))
+    this.figura.scale.set(ancho, escala)
+    this.figura.alpha = this.reducido ? this.giro.valor : 1
+    this.figura.position.set((width - ANCHO * ancho) / 2, (height - ALTO * escala) / 2)
   }
 
   private actualizar() {
     const respiro = Math.sin((this.tiempo * 2 * Math.PI) / SEGUNDOS_POR_RESPIRO) * (this.reducido ? 1 / 3 : 1)
-    const cuerpo = this.cuerpo.shader!.resources.vida.uniforms
-    cuerpo.uRespiro = respiro
-    cuerpo.uParpadeo = this.parpadeo.valor
-    const pelo = this.pelo.shader!.resources.vida.uniforms
-    pelo.uRespiro = respiro
-    pelo.uTiempo = this.tiempo
-    pelo.uViento = this.reducido ? 0 : 1
-    for (const efecto of this.efectos) efecto.actualizar(this.tiempoEfectos, this.intensidad)
+    // Al dar la vuelta el aura estalla un poco; con movimiento reducido se funde junto con el cuerpo.
+    const intensidad = this.reducido
+      ? this.intensidad * this.giro.valor
+      : this.intensidad + (1 - this.intensidad) * (1 - this.giro.valor) * 0.8
+    this.cuerpo.actualizar({
+      segundos: this.tiempo,
+      segundosEfectos: this.tiempoEfectos,
+      respiro,
+      viento: this.reducido ? 0 : 1,
+      parpadeo: this.parpadeo.valor,
+      intensidad,
+    })
+    for (const efecto of [this.particulas, this.rayos]) efecto.actualizar(this.tiempoEfectos, intensidad)
   }
 
   /** En pausa nadie dibuja solo: cada cambio se muestra al momento. */
@@ -218,11 +141,50 @@ export class Guerrero {
 
   private aplicarNiveles = () => {
     if (this.destruido) return
-    const m = calcularMezcla(this.rejilla, this.datos, this.niveles as Niveles)
-    this.cuerpo.geometry.positions = m.posiciones
-    this.mezcla.data = m.mezcla
-    for (const aura of this.auras) aura.deformar(m.posiciones)
+    this.cuerpo.aplicarNiveles(this.niveles as Niveles)
     this.redibujar()
+  }
+
+  /** Lo que está mostrando ahora, no lo que se le pidió. */
+  vistaActual(): Vista {
+    return this.cuerpo.vista
+  }
+
+  /** Le da la vuelta. Si ya está girando, espera su turno. Falla sin cambiar nada si falta el arte. */
+  cambiarVista(fuente: FuenteDeArte, vista: Vista, segundos = SEGUNDOS_DE_GIRO): Promise<void> {
+    const paso = this.turno.then(() => this.girar(fuente, vista, segundos / 2))
+    this.turno = paso.catch(() => {})
+    return paso
+  }
+
+  private async girar(fuente: FuenteDeArte, vista: Vista, mitad: number) {
+    if (this.destruido || vista === this.cuerpo.vista) return
+    const arte = await cargarArte(fuente, vista)
+    if (this.destruido) return soltarArte(arte)
+    this.enEspera = arte
+    await this.llevarGiro(0, mitad)
+    this.enEspera = undefined
+    const anterior = this.cuerpo
+    this.cuerpo = new Cuerpo(arte)
+    this.figura.addChildAt(this.cuerpo.capa, 0)
+    anterior.destruir()
+    this.aplicarNiveles()
+    await this.llevarGiro(1, mitad)
+  }
+
+  private llevarGiro(valor: 0 | 1, segundos: number): Promise<void> {
+    return new Promise((listo) => {
+      gsap.to(this.giro, {
+        valor,
+        duration: segundos,
+        ease: valor ? 'power2.out' : 'power2.in',
+        onUpdate: () => {
+          this.acomodar()
+          this.redibujar()
+        },
+        onComplete: listo,
+      })
+    })
   }
 
   /** Lleva las zonas indicadas a su nivel; las demás se quedan como estaban. */
@@ -250,6 +212,7 @@ export class Guerrero {
   fijarMovimientoReducido(activo: boolean) {
     this.reducido = activo
     this.mostrarEfectos()
+    this.acomodar()
     this.redibujar()
   }
 
@@ -296,13 +259,12 @@ export class Guerrero {
     this.destruido = true
     gsap.killTweensOf(this.niveles)
     gsap.killTweensOf(this.parpadeo)
+    gsap.killTweensOf(this.giro)
     this.proximoParpadeo?.kill()
     this.observador?.disconnect()
-    for (const malla of [this.cuerpo, this.pelo]) {
-      malla.geometry.destroy()
-      malla.shader?.destroy()
-    }
-    for (const efecto of this.efectos) efecto.destruir()
+    this.cuerpo.destruir()
+    if (this.enEspera) soltarArte(this.enEspera)
+    for (const efecto of [this.particulas, this.rayos]) efecto.destruir()
     this.app.destroy({ removeView: true }, { children: true })
     this.fondo.destruir()
   }

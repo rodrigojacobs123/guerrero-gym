@@ -17,7 +17,7 @@ type Props = { activa: boolean; irA: (pantalla: 'subir' | 'ajustes') => void }
 export function Inicio({ activa, irA }: Props) {
   const app = usarGuerrero()
   const { estado, guardado, hoy, marcar, marcarHoy, deshacer, sincro } = app
-  const { fuente, descargando } = usarArte(app)
+  const { fuentes, descargando } = usarArte(app)
   const [destello, setDestello] = useState(0)
   const marcas = useMemo(() => aDatos(guardado).marcas, [guardado])
   const marcados = useMemo(() => new Set(marcas.map((m) => m.fecha)), [marcas])
@@ -45,7 +45,7 @@ export function Inicio({ activa, irA }: Props) {
         </button>
       </header>
 
-      <Escenario fuente={fuente} descargando={descargando} niveles={niveles} aura={estado.aura} activo={activa} destello={destello} />
+      <Escenario fuentes={fuentes} descargando={descargando} niveles={niveles} aura={estado.aura} activo={activa} destello={destello} />
 
       <div className="mando">
         {avisos.map(({ texto, ir }) => ir

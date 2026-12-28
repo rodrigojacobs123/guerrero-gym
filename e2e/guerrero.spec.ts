@@ -91,8 +91,8 @@ test('se dibuja con imágenes guardadas en el teléfono', async ({ page }) => {
     caja.style.cssText = 'width:300px;height:400px'
     document.body.append(caja)
     const guardada = async (archivo: string) =>
-      URL.createObjectURL(await (await fetch(`/arte-privado/prueba/${archivo}`)).blob())
-    const otro = await Guerrero.crear(caja, guardada)
+      (await fetch(`/arte-privado/prueba/${archivo}`)).blob()
+    const otro = await Guerrero.crear(caja, { fuente: guardada, vista: 'frente' })
     otro.fijarNiveles({ hombros: 2 }, 0)
     const leidos = otro.nivelesActuales()
     otro.destruir()
