@@ -1,7 +1,9 @@
 """Pide un lote de imágenes a OpenAI.
 
-    python -m arte.generar borradores        solo informa cantidad y costo
-    python -m arte.generar borradores --si   genera y cobra
+    python -m arte.generar --forma 2 borradores        solo informa cantidad y costo
+    python -m arte.generar --forma 2 borradores --si   genera y cobra
+
+Lee privado/lotes/forma2.toml y guarda en privado/borradores/forma2/.
 """
 
 import argparse
@@ -17,14 +19,15 @@ from dotenv import load_dotenv
 from arte.gasto import Registro, TopeExcedido, costo_estimado, costo_real
 
 RAIZ = Path(__file__).resolve().parent.parent
+TOPE_POR_FORMA = 3.5  # USD; una forma completa, frente y espalda, cuesta unos 2.42
 
 
 class LoteIncompleto(Exception):
     """Falló una imagen. Las anteriores ya están guardadas."""
 
 
-def cargar_lote(nombre: str, privado: Path) -> dict:
-    lotes = privado / "lotes" / "forma1.toml"
+def cargar_lote(nombre: str, forma: int, privado: Path) -> dict:
+    lotes = privado / "lotes" / f"forma{forma}.toml"
     if not lotes.exists():
         raise SystemExit(f"Faltan tus instrucciones. Copia arte/lotes/ejemplo.toml a {lotes} y edítalas.")
     datos = tomllib.loads(lotes.read_text(encoding="utf-8"))
@@ -104,16 +107,17 @@ def ejecutar_lote(lote: dict, cliente, registro: Registro, destino: Path) -> lis
 
 def main(argumentos=None, cliente=None, privado: Path = RAIZ / "privado") -> None:
     lector = argparse.ArgumentParser(description="Genera un lote de arte con OpenAI")
+    lector.add_argument("--forma", type=int, choices=range(1, 7), required=True)
     lector.add_argument("lote")
     lector.add_argument("--si", action="store_true", help="confirma el gasto y genera")
     opciones = lector.parse_args(argumentos)
 
-    lote = cargar_lote(opciones.lote, privado)
-    destino = privado / "borradores"
-    registro = Registro(privado / "gasto.csv")
+    lote = cargar_lote(opciones.lote, opciones.forma, privado)
+    destino = privado / "borradores" / f"forma{opciones.forma}"
+    registro = Registro(privado / "gasto.csv", tope_fase=TOPE_POR_FORMA)
     faltan = len(_pendientes(lote, destino))
     estimado = costo_estimado(lote["calidad"], faltan, len(lote["referencias"]))
-    print(f"Lote {lote['nombre']}: {faltan} imágenes, calidad {lote['calidad']}, unos {estimado:.2f} USD.")
+    print(f"Forma {opciones.forma}, lote {lote['nombre']}: {faltan} imágenes, calidad {lote['calidad']}, unos {estimado:.2f} USD.")
     print(f"Gastado hasta hoy: {registro.total():.2f} USD de {registro.tope_total:.0f}.")
     if not opciones.si:
         print("No se generó nada. Agrega --si para confirmar.")

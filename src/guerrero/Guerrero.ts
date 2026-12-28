@@ -34,11 +34,11 @@ async function cargarArte(fuente: FuenteDeArte) {
   const datos = (await respuesta.json()) as DatosZonas
   const pares = await Promise.all(
     CAPAS.map(async (capa) => {
-      const textura = await Promise.resolve(fuente(`${capa}.png`))
+      const textura = await Promise.resolve(fuente(`${capa}.webp`))
         // Una dirección blob: no trae extensión; sin parser, Pixi no sabe que es una imagen.
         .then((src) => Assets.load<Texture>({ src, parser: 'texture' }))
         .catch(() => null)
-      if (!textura) throw new ArteFaltante(`${capa}.png`)
+      if (!textura) throw new ArteFaltante(`${capa}.webp`)
       return [capa, textura] as const
     }),
   )

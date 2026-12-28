@@ -1,6 +1,8 @@
 export const REPO_DE_DATOS = 'guerrero-gym-datos'
 const BASE = `https://api.github.com/repos/rodrigojacobs123/${REPO_DE_DATOS}`
 const ESPERA_MAXIMA = 20_000
+/** Una imagen pesa mucho más que un dato: con mala señal necesita más tiempo. */
+const ESPERA_DESCARGA = 90_000
 
 export type Problema = 'sin señal' | 'token' | 'permiso' | 'github'
 
@@ -40,7 +42,7 @@ function aBase64(texto: string): string {
 }
 
 export function crearRepo(token: string, pedir: typeof fetch = (...datos) => fetch(...datos)): Repo {
-  async function llamar(ruta: string, opciones: RequestInit = {}, acepta = 'application/vnd.github+json'): Promise<Response> {
+  async function llamar(ruta: string, opciones: RequestInit = {}, acepta = 'application/vnd.github+json', espera = ESPERA_MAXIMA): Promise<Response> {
     // Un texto con espacios o comillas no es un token y ni siquiera cabe en la petición.
     if (!/^[\w-]+$/.test(token)) throw new ErrorDeGitHub('token')
     let respuesta: Response
@@ -48,7 +50,7 @@ export function crearRepo(token: string, pedir: typeof fetch = (...datos) => fet
       respuesta = await pedir(`${BASE}/${ruta}`, {
         ...opciones,
         cache: 'no-store', // GitHub deja guardar las respuestas 60 s, y leeríamos datos viejos
-        signal: AbortSignal.timeout(ESPERA_MAXIMA),
+        signal: AbortSignal.timeout(espera),
         headers: { Accept: acepta, Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28' },
       })
     } catch {
@@ -88,7 +90,7 @@ export function crearRepo(token: string, pedir: typeof fetch = (...datos) => fet
       }
     },
     async descargar(archivo) {
-      const respuesta = await llamar(rutaDe(archivo), {}, 'application/vnd.github.raw+json')
+      const respuesta = await llamar(rutaDe(archivo), {}, 'application/vnd.github.raw+json', ESPERA_DESCARGA)
       return cuerpo(respuesta, () => respuesta.blob())
     },
     async escribir(archivo, contenido, sha) {

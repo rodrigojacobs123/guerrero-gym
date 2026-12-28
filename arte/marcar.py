@@ -89,7 +89,7 @@ def main() -> None:
         "cabeza": caja(marcas["cabeza"]),
         "fijas": fijas,
         "pelo": [punto(p) for p in marcas["pelo"]],
-        "ojos": [punto(p) for p in marcas["ojos"]],
+        **({"ojos": [punto(p) for p in marcas["ojos"]]} if "ojos" in marcas else {}),
         "zonas": {z: [[punto(p) for p in poligono] for poligono in ps] for z, ps in marcas["zonas"].items()},
         "bloqueadas": [[punto(p) for p in poligono] for poligono in marcas.get("bloqueadas", [])],
         "pares": pares,

@@ -4,10 +4,10 @@ import { archivosProhibidos, tieneLlave } from './revisar-privacidad.mjs'
 test('bloquea lo privado y deja pasar el código', () => {
   expect(
     archivosProhibidos([
-      '.env', 'privado/foto/cara.jpg', 'docs/x.md', 'datos/Mi.XLSX', 'src/foto.HEIC', 'public/cara.png',
+      '.env', 'privado/foto/cara.jpg', 'docs/x.md', 'datos/Mi.XLSX', 'src/foto.HEIC', 'public/cara.png', 'public/delgado.webp', 'privado/lotes/forma2.toml', 'arte/lotes/forma2.toml',
       'src/main.tsx', '.env.example', 'public/icono.svg',
     ]),
-  ).toEqual(['.env', 'privado/foto/cara.jpg', 'docs/x.md', 'datos/Mi.XLSX', 'src/foto.HEIC', 'public/cara.png'])
+  ).toEqual(['.env', 'privado/foto/cara.jpg', 'docs/x.md', 'datos/Mi.XLSX', 'src/foto.HEIC', 'public/cara.png', 'public/delgado.webp', 'privado/lotes/forma2.toml', 'arte/lotes/forma2.toml'])
 })
 
 test('los tres iconos públicos son la única excepción', () => {

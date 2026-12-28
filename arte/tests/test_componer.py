@@ -4,16 +4,18 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from arte.componer import ErrorAlineacion, alinear, calcular_campo, componer, contorno_distinto
+from arte.componer import ErrorAlineacion, alinear, calcular_campo, componer, contorno_distinto, guardar
 from arte.prueba import crear_prueba
 
-CAPAS = {"delgado.png", "musculoso.png", "pelo.png", "ojos.png", "silueta.png"}
+CAPAS = {"delgado.webp", "musculoso.webp", "pelo.webp", "ojos.webp", "silueta.webp"}
 
 
 @pytest.fixture(scope="module")
 def prueba(tmp_path_factory):
     carpeta = tmp_path_factory.mktemp("arte")
-    return carpeta, crear_prueba(carpeta)
+    zonas = crear_prueba(carpeta)
+    componer(carpeta, zonas)
+    return carpeta, zonas
 
 
 def abrir(carpeta, nombre):
@@ -52,18 +54,17 @@ def test_rechaza_otra_pose(prueba):
 
 def test_componer_entrega_capas_iguales(prueba):
     carpeta, zonas = prueba
-    rutas = componer(carpeta, zonas)
+    rutas = sorted((carpeta / "final").glob("*.webp"))
     assert {r.name for r in rutas} == CAPAS
-    assert {Image.open(r).size for r in rutas if r.name != "silueta.png"} == {(1024, 1536)}
+    assert {Image.open(r).size for r in rutas if r.name != "silueta.webp"} == {(1024, 1536)}
     # La silueta lleva aire alrededor y va a la mitad de tamaño.
-    assert Image.open(carpeta / "final/silueta.png").size == (635, 952)
+    assert Image.open(carpeta / "final/silueta.webp").size == (635, 952)
     assert json.loads((carpeta / "final/zonas.json").read_text())["zonas"]["hombros"]
 
 
 def test_los_parpados_solo_tapan_los_ojos(prueba):
     carpeta, zonas = prueba
-    componer(carpeta, zonas)
-    alfa = np.asarray(abrir(carpeta, "final/ojos.png"))[..., 3]
+    alfa = np.asarray(abrir(carpeta, "final/ojos.webp"))[..., 3]
     filas, columnas = np.nonzero(alfa)
     assert filas.min() / 1536 > zonas["cabeza"][1]
     assert filas.max() / 1536 < zonas["cabeza"][3]
@@ -72,8 +73,7 @@ def test_los_parpados_solo_tapan_los_ojos(prueba):
 
 def test_pelo_y_cabeza_juntos_reconstruyen_el_original(prueba):
     carpeta, zonas = prueba
-    componer(carpeta, zonas)
-    armado = Image.alpha_composite(abrir(carpeta, "final/delgado.png"), abrir(carpeta, "final/pelo.png"))
+    armado = Image.alpha_composite(abrir(carpeta, "final/delgado.webp"), abrir(carpeta, "final/pelo.webp"))
     original = abrir(carpeta, "crudo/delgado.png")
     diferencia = np.abs(recorte(armado, zonas["cabeza"]) - recorte(original, zonas["cabeza"])).mean()
     assert diferencia < 4
@@ -102,9 +102,8 @@ def test_el_campo_une_los_contornos_y_no_mueve_lo_fijo():
 def test_el_musculo_a_la_mitad_no_deja_doble_contorno(prueba):
     """Lleva la musculosa a la forma delgada: ambas siluetas deben coincidir."""
     carpeta, zonas = prueba
-    componer(carpeta, zonas)
     campo = json.loads((carpeta / "final/zonas.json").read_text())["campo"]
-    base, fuerte = abrir(carpeta, "crudo/delgado.png"), abrir(carpeta, "final/musculoso.png")
+    base, fuerte = abrir(carpeta, "crudo/delgado.png"), abrir(carpeta, "final/musculoso.webp")
     assert contorno_distinto(base, fuerte, campo, zonas["pares"]) < 0.03
 
 
@@ -144,3 +143,19 @@ def test_las_partes_bloqueadas_llegan_a_la_app(tmp_path, prueba):
     abdomen = [[0.45, 0.35], [0.55, 0.35], [0.5, 0.45]]
     componer(tmp_path, {**prueba[1], "bloqueadas": [abdomen]})
     assert json.loads((tmp_path / "final/zonas.json").read_text())["bloqueadas"] == [abdomen]
+
+
+def test_las_capas_ligeras_conservan_la_transparencia(tmp_path, prueba):
+    capa = abrir(prueba[0], "crudo/delgado.png").rotate(7)
+    ligera = Image.open(guardar(capa, tmp_path / "delgado.webp"))
+    assert ligera.format == "WEBP"
+    assert np.array_equal(np.asarray(ligera)[..., 3], np.asarray(capa)[..., 3])
+    visible = np.asarray(capa)[..., 3] > 200
+    assert np.abs(np.asarray(ligera, float) - np.asarray(capa, float))[visible].mean() < 3
+
+
+def test_la_espalda_se_compone_sin_ojos(prueba):
+    carpeta = prueba[0] / "espalda"
+    rutas = componer(carpeta, json.loads((carpeta / "zonas.json").read_text()))
+    assert {r.name for r in rutas} == CAPAS - {"ojos.webp"}
+    assert not (carpeta / "crudo/ojos.png").exists()

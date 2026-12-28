@@ -56,7 +56,6 @@ export function Demo() {
       (nuevo) => {
         if (!vigente) return
         setGuerrero(nuevo)
-        if (import.meta.env.DEV) window.guerrero = nuevo
       },
       (e: Error) => vigente && setError(e instanceof ArteFaltante
         ? `${e.message}. Vuelve a preparar el arte de esta forma y recarga la página.` : e.message),
@@ -71,6 +70,11 @@ export function Demo() {
   useEffect(() => guerrero?.fijarAura(aura / 100), [guerrero, aura])
   useEffect(() => guerrero?.fijarRayos(rayos), [guerrero, rayos])
   useEffect(() => guerrero?.fijarMovimientoReducido(reducido), [guerrero, reducido])
+
+  // Al final: quien lo encuentre aquí ya tiene aplicados los controles de arriba.
+  useEffect(() => {
+    if (guerrero && import.meta.env.DEV) window.guerrero = guerrero
+  }, [guerrero])
 
   useEffect(() => {
     const ajuste = matchMedia(REDUCIR)

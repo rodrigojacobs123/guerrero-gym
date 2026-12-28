@@ -2,7 +2,8 @@
 
     python -m arte.componer privado/arte/forma1
 
-Lee crudo/{delgado,musculoso,ojos,sin_pelo}.png y zonas.json; escribe final/.
+Lee crudo/{delgado,musculoso,ojos,sin_pelo}.png y zonas.json; escribe final/ en webp.
+La vista de espalda no tiene ojos: basta con que su zonas.json no los marque.
 """
 
 import json
@@ -184,9 +185,19 @@ def contorno_distinto(base: Image.Image, musculoso: Image.Image, campo: dict, pa
     return float((np.abs(traida - delgada)[tramo] > 128).sum() / (delgada[tramo] > 128).sum())
 
 
+def guardar(capa: Image.Image, ruta: Path) -> Path:
+    """Pesa la décima parte que en png. La transparencia y la silueta, que guarda distancias, van exactas."""
+    if capa.mode == "RGB":
+        capa.save(ruta, "WEBP", lossless=True, method=4)
+    else:
+        capa.save(ruta, "WEBP", quality=92, alpha_quality=100, method=4)
+    return ruta
+
+
 def componer(carpeta: Path, zonas: dict) -> list[Path]:
+    con_ojos = "ojos" in zonas
     crudas = {}
-    for nombre in ("delgado", "musculoso", "ojos", "sin_pelo"):
+    for nombre in ("delgado", "musculoso", *(["ojos"] if con_ojos else []), "sin_pelo"):
         ruta = carpeta / "crudo" / f"{nombre}.png"
         if not ruta.exists():
             raise FileNotFoundError(f"Falta {ruta}")
@@ -199,7 +210,6 @@ def componer(carpeta: Path, zonas: dict) -> list[Path]:
     base = crudas["delgado"].resize(TAMANO, Image.Resampling.LANCZOS)
     cajas = zonas["fijas"]
     musculoso, _ = alinear(base, crudas["musculoso"], cajas)
-    ojos, _ = alinear(base, crudas["ojos"], cajas)
     # Sin pelo la cabeza sí cambia: se alinea con las demás zonas fijas.
     sin_pelo, _ = alinear(base, crudas["sin_pelo"], cajas[1:])
 
@@ -211,22 +221,21 @@ def componer(carpeta: Path, zonas: dict) -> list[Path]:
             "Cambió de pose o faltan marcas."
         )
 
-    a, o, s = (np.asarray(i, dtype=np.float32) for i in (base, ojos, sin_pelo))
+    a, s = (np.asarray(i, dtype=np.float32) for i in (base, sin_pelo))
     pelo = _capa_pelo(a, s, zonas["pelo"])
     capas = {
         "delgado": _mezclar(a, s, _mascara_poligono(zonas["pelo"])),
         "musculoso": musculoso,
         "pelo": _con_alfa(a, pelo),
-        "ojos": _con_alfa(o, _mascara_poligono(zonas["ojos"])),
         "silueta": _silueta(base),
     }
+    if con_ojos:
+        ojos, _ = alinear(base, crudas["ojos"], cajas)
+        capas["ojos"] = _con_alfa(np.asarray(ojos, dtype=np.float32), _mascara_poligono(zonas["ojos"]))
 
     final = carpeta / "final"
     final.mkdir(parents=True, exist_ok=True)
-    rutas = []
-    for nombre, capa in capas.items():
-        capa.save(final / f"{nombre}.png")
-        rutas.append(final / f"{nombre}.png")
+    rutas = [guardar(capa, final / f"{nombre}.webp") for nombre, capa in capas.items()]
     para_la_app = {
         "cabeza": zonas["cabeza"],
         "zonas": zonas["zonas"],

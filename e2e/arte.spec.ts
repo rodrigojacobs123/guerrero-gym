@@ -7,7 +7,7 @@ import { conGitHubFalso } from './github'
 
 test('el guerrero aparece al pegar el token y después sigue ahí sin señal', async ({ page }) => {
   const github = await conGitHubFalso(page)
-  for (const archivo of ARCHIVOS) github.archivos.set(`arte/forma1/${archivo}`, new Uint8Array(await readFile(`privado/arte/prueba/final/${archivo}`)))
+  for (const archivo of ARCHIVOS.frente) github.archivos.set(`arte/forma1/${archivo}`, new Uint8Array(await readFile(`privado/arte/prueba/final/${archivo}`)))
   await abrirApp(page, { arte: false })
   await expect(page.getByText('Aún no está el arte de tu guerrero.')).toBeVisible()
 

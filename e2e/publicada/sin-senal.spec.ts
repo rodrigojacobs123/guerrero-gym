@@ -14,7 +14,7 @@ const abrir = async (page: Page, url: string) => {
 }
 
 test('sin señal abre, marca, lee un archivo y cambia de pantalla; al volver la red, sube la marca', async ({ page, context, publicada, github }) => {
-  for (const archivo of ARCHIVOS) github.archivos.set(`arte/forma1/${archivo}`, new Uint8Array(await readFile(`privado/arte/prueba/final/${archivo}`)))
+  for (const archivo of ARCHIVOS.frente) github.archivos.set(`arte/forma1/${archivo}`, new Uint8Array(await readFile(`privado/arte/prueba/final/${archivo}`)))
   await abrir(page, publicada.url)
   await page.getByRole('button', { name: 'Ajustes' }).click()
   await page.getByLabel('Token de GitHub').fill(TOKEN_FALSO)

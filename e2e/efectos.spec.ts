@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { abrir, cambios, congelar, foto, type Caja } from './ayudas'
 
-const CUERPO: Caja = [0.42, 0.3, 0.58, 0.48]
 const TODO: Caja = [0.13, 0.01, 0.87, 0.99]
 
 declare global {
@@ -69,6 +68,7 @@ test('movimiento reducido quita partículas y rayos, y los devuelve', async ({ p
 test('se recupera si Safari libera la gráfica', async ({ page }) => {
   await abrir(page)
   await page.evaluate(() => window.guerrero!.fijarMovimientoReducido(true))
+  await congelar(page) // quieto, lo que se recupera debe ser idéntico
   const antes = await foto(page)
   const mover = (accion: 'loseContext' | 'restoreContext') =>
     page.evaluate((accion) => {
@@ -77,12 +77,16 @@ test('se recupera si Safari libera la gráfica', async ({ page }) => {
       window.extension[accion]()
     }, accion)
   await mover('loseContext')
+  expect(await page.evaluate(() => document.querySelector('canvas')!.getContext('webgl2')!.isContextLost())).toBe(true)
   await page.waitForTimeout(300)
-  expect(await cambios(page, antes, await foto(page), TODO)).toBeGreaterThan(0.25)
   await mover('restoreContext')
   await page.waitForTimeout(800)
-  // Respira y el aura se mueve, así que no es idéntica; el cuerpo sí debe estar en su lugar.
-  expect(await cambios(page, antes, await foto(page), CUERPO)).toBeLessThan(0.12)
+  expect(await cambios(page, antes, await foto(page), TODO)).toBeLessThan(0.001)
+  // Y al volver a moverse sigue dibujando.
+  await page.evaluate(() => window.guerrero!.pausar(false))
+  const quieto = await foto(page)
+  await page.waitForTimeout(700)
+  expect(await cambios(page, quieto, await foto(page), TODO)).toBeGreaterThan(0.001)
 })
 
 test('con movimiento reducido el aura va más lenta', async ({ page }) => {

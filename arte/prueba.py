@@ -38,7 +38,7 @@ def _tramo(d, a, b, grosor, color):
             d.ellipse([*_punto(x - r, y - r), *_punto(x + r, y + r)], fill=tono)
 
 
-def dibujar(musculo: float, ojos_abiertos=True, con_pelo=True) -> Image.Image:
+def dibujar(musculo: float, ojos_abiertos=True, con_pelo=True, de_espaldas=False) -> Image.Image:
     v = lambda delgado, fuerte: delgado + (fuerte - delgado) * musculo
     imagen = Image.new("RGBA", (ANCHO * S, ALTO * S), (0, 0, 0, 0))
     d = ImageDraw.Draw(imagen)
@@ -52,11 +52,16 @@ def dibujar(musculo: float, ojos_abiertos=True, con_pelo=True) -> Image.Image:
     _poligono(d, [(CENTRO - cuello, 270), (CENTRO + cuello, 270), (CENTRO + hombro, v(362, 346)),
                   (CENTRO + dorsal, 500), (CENTRO + 102, 745), (CENTRO - 102, 745),
                   (CENTRO - dorsal, 500), (CENTRO - hombro, v(362, 346))], PIEL)
-    for lado in (-1, 1):  # pecho
-        _elipse(d, CENTRO + lado * v(62, 78), 440, v(58, 82), v(44, 60), PIEL if lado < 0 else SOMBRA, 4)
-    for fila in range(3):  # abdomen
-        for lado in (-1, 1):
-            _elipse(d, CENTRO + lado * 30, 565 + fila * 56, 27, 24, PIEL if lado < 0 else SOMBRA, 3)
+    if de_espaldas:
+        for lado in (-1, 1):  # dorsales y columna
+            _elipse(d, CENTRO + lado * v(62, 78), 500, v(52, 72), v(80, 96), PIEL if lado < 0 else SOMBRA, 4)
+        d.line([_punto(CENTRO, 300), _punto(CENTRO, 725)], fill=LINEA, width=5 * S)
+    else:
+        for lado in (-1, 1):  # pecho
+            _elipse(d, CENTRO + lado * v(62, 78), 440, v(58, 82), v(44, 60), PIEL if lado < 0 else SOMBRA, 4)
+        for fila in range(3):  # abdomen
+            for lado in (-1, 1):
+                _elipse(d, CENTRO + lado * 30, 565 + fila * 56, 27, 24, PIEL if lado < 0 else SOMBRA, 3)
     _poligono(d, [(CENTRO - 112, 728), (CENTRO + 112, 728), (CENTRO + 114, 772), (CENTRO - 114, 772)], VENDA)
 
     for lado in (-1, 1):
@@ -70,6 +75,10 @@ def dibujar(musculo: float, ojos_abiertos=True, con_pelo=True) -> Image.Image:
     if con_pelo:
         _elipse(d, CENTRO, 176, 92, 104, PELO)
     _elipse(d, CENTRO, 192, 74, 92, PIEL)
+    if de_espaldas:
+        if con_pelo:
+            _elipse(d, CENTRO, 160, 84, 96, PELO)
+        return imagen.resize((ANCHO, ALTO), Image.Resampling.LANCZOS)
     for lado in (-1, 1):
         x = CENTRO + lado * 30
         d.line([_punto(x - 18, 172), _punto(x + 18, 170)], fill=LINEA, width=7 * S)
@@ -143,15 +152,31 @@ def zonas_de_prueba() -> dict:
     }
 
 
-def crear_prueba(carpeta: Path) -> dict:
+def zonas_de_espalda() -> dict:
+    zonas = zonas_de_prueba()
+    for del_frente in ("pecho", "biceps"):
+        del zonas["zonas"][del_frente]
+    del zonas["ojos"]
+    zonas["zonas"]["espalda"] = _espejo([(6, 430), (118, 420), (150, 506), (166, 560), (146, 640), (115, 700), (6, 690)])
+    zonas["zonas"]["triceps"] = _espejo([(208, 478), (282, 432), (352, 556), (288, 602), (226, 632), (176, 508)])
+    return zonas
+
+
+def _guardar(carpeta: Path, zonas: dict, de_espaldas: bool) -> None:
     crudo = carpeta / "crudo"
     crudo.mkdir(parents=True, exist_ok=True)
-    dibujar(0).save(crudo / "delgado.png")
-    dibujar(1).save(crudo / "musculoso.png")
-    dibujar(0, ojos_abiertos=False).save(crudo / "ojos.png")
-    dibujar(0, con_pelo=False).save(crudo / "sin_pelo.png")
-    zonas = zonas_de_prueba()
+    dibujar(0, de_espaldas=de_espaldas).save(crudo / "delgado.png")
+    dibujar(1, de_espaldas=de_espaldas).save(crudo / "musculoso.png")
+    dibujar(0, con_pelo=False, de_espaldas=de_espaldas).save(crudo / "sin_pelo.png")
+    if not de_espaldas:
+        dibujar(0, ojos_abiertos=False).save(crudo / "ojos.png")
     (carpeta / "zonas.json").write_text(json.dumps(zonas, indent=1), encoding="utf-8")
+
+
+def crear_prueba(carpeta: Path) -> dict:
+    zonas = zonas_de_prueba()
+    _guardar(carpeta, zonas, de_espaldas=False)
+    _guardar(carpeta / "espalda", zonas_de_espalda(), de_espaldas=True)
     return zonas
 
 
@@ -160,4 +185,5 @@ if __name__ == "__main__":
 
     destino = Path(sys.argv[1])
     componer(destino, crear_prueba(destino))
+    componer(destino / "espalda", zonas_de_espalda())
     print(f"Arte de prueba en {destino / 'final'}")

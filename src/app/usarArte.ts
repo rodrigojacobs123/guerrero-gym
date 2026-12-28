@@ -15,7 +15,7 @@ export function usarArte({ almacen, sincro }: AppGuerrero): { fuente: FuenteDeAr
 
   useEffect(() => {
     // Con función: React ejecutaría la fuente si se la pasáramos directamente.
-    void arteGuardado(almacen, 'forma1').catch(() => null).then((guardada) => setFuente(() => guardada ?? deLaMac))
+    void arteGuardado(almacen, 'forma1', 'frente').catch(() => null).then((guardada) => setFuente(() => guardada ?? deLaMac))
   }, [almacen])
 
   useEffect(() => {
@@ -25,8 +25,8 @@ export function usarArte({ almacen, sincro }: AppGuerrero): { fuente: FuenteDeAr
       const token = await almacen.leerToken()
       if (!token) return
       setDescargando(true)
-      if (!await actualizarArte(almacen, crearRepo(token), 'forma1')) return
-      const nueva = await arteGuardado(almacen, 'forma1')
+      if (!await actualizarArte(almacen, crearRepo(token), 'forma1', 'frente')) return
+      const nueva = await arteGuardado(almacen, 'forma1', 'frente')
       if (nueva) setFuente(() => nueva)
     }
     // Sin red se queda el arte que había; se vuelve a buscar en la próxima sincronización.

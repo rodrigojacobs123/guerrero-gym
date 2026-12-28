@@ -5,6 +5,7 @@ import httpx2
 import openai
 import pytest
 
+from arte.gasto import Registro
 from arte.generar import RAIZ, LoteIncompleto, cargar_lote, ejecutar_lote, main
 
 LOTE_DE_3 = {
@@ -25,11 +26,11 @@ def privado(tmp_path):
 
 def test_sin_instrucciones_privadas_dice_como_crearlas(tmp_path):
     with pytest.raises(SystemExit, match="ejemplo.toml"):
-        cargar_lote("borradores", tmp_path)
+        cargar_lote("borradores", 1, tmp_path)
 
 
 def test_sin_si_no_llama_a_la_api(cliente_falso, privado, capsys):
-    main(["borradores"], cliente=cliente_falso, privado=privado)
+    main(["--forma", "1", "borradores"], cliente=cliente_falso, privado=privado)
     assert cliente_falso.llamadas == 0
     salida = capsys.readouterr().out
     assert "6 imágenes" in salida
@@ -71,7 +72,7 @@ def test_falta_una_referencia_y_no_paga(tmp_path, cliente_falso, registro):
 
 def test_la_llave_nunca_se_imprime(capsys, monkeypatch, cliente_falso, privado):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-secreta")
-    main(["borradores"], cliente=cliente_falso, privado=privado)
+    main(["--forma", "1", "borradores"], cliente=cliente_falso, privado=privado)
     captura = capsys.readouterr()
     assert "sk-secreta" not in captura.out + captura.err
 
@@ -84,7 +85,7 @@ def test_la_llave_nunca_se_imprime(capsys, monkeypatch, cliente_falso, privado):
     ],
 )
 def test_lotes_del_ejemplo(nombre, cantidad, modelos, privado):
-    lote = cargar_lote(nombre, privado)
+    lote = cargar_lote(nombre, 1, privado)
     assert len(lote["imagenes"]) == cantidad
     assert {i["modelo"] for i in lote["imagenes"]} == modelos
 
@@ -129,3 +130,23 @@ def test_un_rechazo_claro_no_cuenta_como_gasto(codigo, gasto, tmp_path, cliente_
     with pytest.raises(LoteIncompleto):
         ejecutar_lote(LOTE_DE_3, cliente_falso, registro, tmp_path)
     assert registro.total() == pytest.approx(gasto)
+
+
+def test_cada_forma_usa_sus_instrucciones_y_su_carpeta(cliente_falso, privado):
+    ejemplo = (privado / "lotes/forma1.toml").read_text()
+    (privado / "lotes/forma2.toml").write_text(ejemplo.replace("flat two-tone", "electric").replace("forma1", "forma2"))
+    (privado / "foto/lista").mkdir(parents=True)
+    (privado / "foto/lista/cara.jpg").write_bytes(b"inventada")
+    main(["--forma", "2", "borradores", "--si"], cliente=cliente_falso, privado=privado)
+    assert "electric" in cliente_falso.pedidos[0]["prompt"]
+    assert len(list((privado / "borradores/forma2").glob("borradores-*.png"))) == 6
+    assert not (privado / "borradores/forma1").exists()
+
+
+def test_el_tope_por_forma_detiene_el_lote(cliente_falso, privado):
+    (privado / "foto/lista").mkdir(parents=True)
+    (privado / "foto/lista/cara.jpg").write_bytes(b"inventada")
+    Registro(privado / "gasto.csv").anotar("forma1", "x", "a.png", "m", "max", 3.40)
+    with pytest.raises(SystemExit, match="límite es 3.50"):
+        main(["--forma", "1", "borradores", "--si"], cliente=cliente_falso, privado=privado)
+    assert cliente_falso.llamadas == 0

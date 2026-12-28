@@ -36,9 +36,9 @@ test('subir espalda ensancha el costado sin tocar la cabeza', async ({ page }) =
 })
 
 test('si falta una capa, dice cuál', async ({ page }) => {
-  await page.route('**/arte-privado/**/musculoso.png', (r) => r.fulfill({ status: 404 }))
+  await page.route('**/arte-privado/**/musculoso.webp', (r) => r.fulfill({ status: 404 }))
   await page.goto('/?forma=prueba')
-  await expect(page.getByRole('alert')).toContainText('Falta la imagen musculoso.png')
+  await expect(page.getByRole('alert')).toContainText('Falta la imagen musculoso.webp')
 })
 
 test('subir una zona a media transición no detiene a las otras', async ({ page }) => {
