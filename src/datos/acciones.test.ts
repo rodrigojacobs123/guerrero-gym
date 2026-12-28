@@ -35,10 +35,14 @@ test('cada cambio queda después del anterior, aunque el reloj vaya atrasado', (
   expect(g.marcas['2027-01-04'].cambiada > masTarde.toISOString()).toBe(true)
 })
 
-test('los días previos se confirman una sola vez', () => {
+test('los días previos se confirman una vez y solo se corrigen ese mismo día', () => {
   const g = confirmarDiasPrevios(VACIO, ['2026-12-28', '2026-12-30'], lunes)
   expect(aDatos(g).marcas.map((m) => m.origen)).toEqual(['inicial', 'inicial'])
-  expect(confirmarDiasPrevios(g, ['2026-12-29'], masTarde)).toBe(g)
+  const corregido = confirmarDiasPrevios(g, ['2026-12-29', '2026-12-30'], masTarde)
+  expect(aDatos(corregido).marcas.map((m) => m.fecha)).toEqual(['2026-12-29', '2026-12-30'])
+  expect(corregido.marcas['2026-12-28'].borrada).toBe(true)
+  expect(corregido.cargaInicial).toBe(g.cargaInicial)
+  expect(confirmarDiasPrevios(g, ['2026-12-29'], new Date('2027-01-05T18:00:00Z'))).toBe(g)
 })
 
 test('los días previos no pisan el botón ni aceptan fechas fuera de rango', () => {

@@ -29,12 +29,12 @@ export async function abrirAlmacen(nombre = 'guerrero'): Promise<Almacen> {
   let conexion = conectar()
   await conexion
 
-  /** iOS puede cerrar la base cuando la app queda en segundo plano; entonces se reabre y se repite. */
+  /** iOS puede cerrar la base cuando la app queda en segundo plano; entonces se reabre y se repite. Los cambios son funciones puras: repetirlos no duplica nada. */
   async function usar<T>(tarea: (bd: IDBPDatabase<Esquema>) => Promise<T>): Promise<T> {
     try {
       return await tarea(await conexion)
     } catch (e) {
-      if (!(e instanceof DOMException) || !['InvalidStateError', 'UnknownError'].includes(e.name)) throw e
+      if (!(e instanceof DOMException) || !['InvalidStateError', 'UnknownError', 'AbortError'].includes(e.name)) throw e
       conexion = conectar()
       return tarea(await conexion)
     }

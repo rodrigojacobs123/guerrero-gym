@@ -8,30 +8,36 @@ import { sumarDias } from '../reglas/fechas'
 import type { Fecha } from '../reglas/tipos'
 import './DiasPrevios.css'
 
-/** Una sola vez, al estrenar la app: los días de gym desde el inicio, propuestos por el Excel. */
+/** Una sola vez, al estrenar la app: los días de gym desde el inicio, propuestos por el Excel. Se corrige solo ese día. */
 export function DiasPrevios({ alConfirmar }: { alConfirmar: () => void }) {
   const { guardado, hoy, aplicar } = usarGuerrero()
   const { marcas, historial } = useMemo(() => aDatos(guardado), [guardado])
-  const conBoton = new Set(marcas.map((m) => m.fecha))
-  const [elegidos, setElegidos] = useState(() => new Set(diasSinMarcar(historial, marcas).filter((f) => f <= hoy)))
+  const conBoton = new Set(marcas.filter((m) => m.origen === 'boton').map((m) => m.fecha))
+  const [elegidos, setElegidos] = useState(() => new Set(guardado.cargaInicial
+    ? marcas.filter((m) => m.origen === 'inicial').map((m) => m.fecha)
+    : diasSinMarcar(historial, marcas).filter((f) => f <= hoy)))
+  const [seguro, setSeguro] = useState(false)
 
   const semanas: Fecha[] = []
   for (let lunes = REGLAS.inicio; lunes <= hoy; lunes = sumarDias(lunes, 7)) semanas.push(lunes)
 
-  const cambiar = (fecha: Fecha) => setElegidos((previos) => {
-    const nuevos = new Set(previos)
-    if (!nuevos.delete(fecha)) nuevos.add(fecha)
-    return nuevos
-  })
+  const cambiar = (fecha: Fecha) => {
+    setSeguro(false)
+    setElegidos((previos) => {
+      const nuevos = new Set(previos)
+      if (!nuevos.delete(fecha)) nuevos.add(fecha)
+      return nuevos
+    })
+  }
   const confirmar = async () => {
-    await aplicar((g) => confirmarDiasPrevios(g, [...elegidos], new Date()))
-    alConfirmar()
+    if (!elegidos.size && !seguro) return setSeguro(true)
+    if (await aplicar((g) => confirmarDiasPrevios(g, [...elegidos], new Date()))) alConfirmar()
   }
 
   return (
     <div className="previos">
       <h2>¿Qué días fuiste al gym?</h2>
-      <p>Propongo los días con entrenamiento en tu Excel. Toca los que quieras quitar o agregar. Esto se hace una sola vez: después solo cuenta el botón.</p>
+      <p>Propongo los días con entrenamiento en tu Excel. Toca los que quieras quitar o agregar. Solo hoy puedes corregirlo: después solo cuenta el botón.</p>
       {semanas.map((lunes) => (
         <div key={lunes} className="previos-semana">
           <p>Semana del {diaYMes(lunes)}</p>
@@ -48,7 +54,9 @@ export function DiasPrevios({ alConfirmar }: { alConfirmar: () => void }) {
           </div>
         </div>
       ))}
-      <button type="button" className="principal" onClick={confirmar}>Confirmar {plural(elegidos.size, 'día', 'días')}</button>
+      <button type="button" className="principal" onClick={() => void confirmar()}>
+        {seguro ? 'Sí, no fui ningún día' : `Confirmar ${plural(elegidos.size, 'día', 'días')}`}
+      </button>
     </div>
   )
 }

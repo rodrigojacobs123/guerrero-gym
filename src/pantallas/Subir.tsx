@@ -4,8 +4,10 @@ import { usarGuerrero } from '../app/usarGuerrero'
 import { DiasPrevios } from '../componentes/DiasPrevios'
 import { ElegirZona } from '../componentes/ElegirZona'
 import { aplicarCarga, prepararCarga } from '../datos/carga'
+import { puedeCorregirPrevios } from '../datos/acciones'
 import type { Decision } from '../excel/fusionar'
 import type { Carga } from '../excel/leer'
+import { REGLAS } from '../reglas/config'
 import { compararEstados, type Cambios, type Estado } from '../reglas/estado'
 import type { Fecha, Zona } from '../reglas/tipos'
 import './Subir.css'
@@ -17,11 +19,15 @@ type Paso =
   | { en: 'resumen'; antes: Estado }
 
 export function Subir() {
-  const { guardado, estado, sincro } = usarGuerrero()
+  const { guardado, estado, hoy, sincro } = usarGuerrero()
   const [paso, setPaso] = useState<Paso>({ en: 'elegir' })
   const [confirmados, setConfirmados] = useState(false)
+  const [corrigiendo, setCorrigiendo] = useState(false)
   const ultimo = guardado.historial.exports.at(-1)?.exportado.slice(0, 10)
-  const faltanPrevios = ultimo !== undefined && !guardado.cargaInicial
+  // Un Excel anterior al inicio no trae días que proponer: preguntar entonces gastaría la única confirmación.
+  const faltanPrevios = ultimo !== undefined && ultimo >= REGLAS.inicio && hoy >= REGLAS.inicio && !guardado.cargaInicial
+  const corregibles = puedeCorregirPrevios(guardado, hoy)
+  const conPrevios = faltanPrevios || (corrigiendo && corregibles)
 
   const leer = async (archivos: File[]) => {
     if (!archivos.length) return
@@ -43,19 +49,22 @@ export function Subir() {
     setPaso({ en: 'revisar', cargas, errores })
   }
 
-  if (paso.en === 'revisar') return <Revisar {...paso} alCancelar={() => setPaso({ en: 'elegir' })} alGuardar={() => setPaso({ en: 'resumen', antes: estado })} />
+  if (paso.en === 'revisar') return <Revisar {...paso} alCancelar={() => setPaso({ en: 'elegir' })} alGuardar={(antes) => setPaso({ en: 'resumen', antes })} />
 
   return (
     <section className="pantalla subir">
       {paso.en === 'resumen' ? <Resumen cambios={compararEstados(paso.antes, estado)} /> : <h1>Subir Excel</h1>}
-      {confirmados && <p role="status">Días confirmados. Ya cuentan en tu calendario.</p>}
-      {faltanPrevios && <DiasPrevios alConfirmar={() => setConfirmados(true)} />}
+      {confirmados && !conPrevios && <p role="status">Días confirmados. Ya cuentan en tu calendario.</p>}
+      {conPrevios && <DiasPrevios alConfirmar={() => { setConfirmados(true); setCorrigiendo(false) }} />}
+      {corregibles && !conPrevios && (
+        <button type="button" className="secundario" onClick={() => setCorrigiendo(true)}>Corregir días previos</button>
+      )}
 
       {paso.en === 'resumen' ? (
         <button type="button" className="secundario" onClick={() => setPaso({ en: 'elegir' })}>Subir otro</button>
       ) : (
         <>
-          {!faltanPrevios && (
+          {!conPrevios && (
             <ol className="pasos">
               <li>En MacroFactor, exporta tus entrenamientos y guarda el archivo en Archivos.</li>
               <li>Elígelo aquí. Puedes elegir varios a la vez.</li>
@@ -80,11 +89,11 @@ type PropsRevisar = {
   cargas: Carga[]
   errores: { nombre: string; mensaje: string }[]
   alCancelar: () => void
-  alGuardar: () => void
+  alGuardar: (antes: Estado) => void
 }
 
 function Revisar({ cargas, errores, alCancelar, alGuardar }: PropsRevisar) {
-  const { guardado, aplicar } = usarGuerrero()
+  const { guardado, estado, aplicar } = usarGuerrero()
   const [zonas, setZonas] = useState<Record<string, Zona | null>>({})
   const [decisiones, setDecisiones] = useState<Record<Fecha, Decision['accion']>>({})
   const [guardando, setGuardando] = useState(false)
@@ -95,8 +104,9 @@ function Revisar({ cargas, errores, alCancelar, alGuardar }: PropsRevisar) {
   const guardar = async () => {
     setGuardando(true)
     const ahora = new Date()
-    alGuardar() // antes de aplicar: el resumen compara contra el estado que había
-    await aplicar((g) => aplicarCarga(g, cargas, zonas, decisiones, ahora))
+    const antes = estado // el resumen compara contra lo que había
+    if (await aplicar((g) => aplicarCarga(g, cargas, zonas, decisiones, ahora))) alGuardar(antes)
+    else setGuardando(false)
   }
 
   return (

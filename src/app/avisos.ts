@@ -2,6 +2,7 @@ import { aDatos } from '../datos/acciones'
 import type { Guardado } from '../datos/tipos'
 import { debeExportar, diasSinMarcar } from '../excel/fusionar'
 import { puedeMarcar } from '../reglas/asistencia'
+import { REGLAS } from '../reglas/config'
 import type { Estado } from '../reglas/estado'
 import { sumarDias } from '../reglas/fechas'
 import { fechaLarga } from './textos'
@@ -12,6 +13,8 @@ export type Aviso = { texto: string; ir?: 'subir' }
 export function calcularAvisos(estado: Estado, guardado: Guardado): Aviso[] {
   const { marcas, historial } = aDatos(guardado)
   const avisos: Aviso[] = []
+  if (estado.hoy < REGLAS.inicio)
+    avisos.push({ texto: `Empiezas el ${fechaLarga(REGLAS.inicio)}. Ese día se activa el botón.` })
   if (estado.semanas.at(-2)?.estado === 'pendiente')
     avisos.push({ texto: 'Te falta 1 día para cumplir la semana pasada. Marca el domingo hoy, si fuiste.' })
   if (debeExportar(historial, estado.hoy))
@@ -24,12 +27,14 @@ export function calcularAvisos(estado: Estado, guardado: Guardado): Aviso[] {
     // Solo la semana en curso: los días más viejos ya no se pueden marcar y el aviso nunca se iría.
     const lunes = estado.semanas.at(-1)?.lunes ?? estado.hoy
     const ayer = sumarDias(estado.hoy, -1)
-    for (const fecha of sinMarcar.filter((f) => f >= lunes))
-      avisos.push({
-        texto: fecha >= ayer && puedeMarcar(fecha, estado.hoy, marcas)
-          ? `Tu Excel trae un entrenamiento del ${fechaLarga(fecha)}. Márcalo si fuiste al gym.`
-          : `Tu Excel trae un entrenamiento del ${fechaLarga(fecha)} sin marcar. Cuenta para tus récords, no para la semana.`,
-      })
+    const pendientes = sinMarcar.filter((f) => f >= lunes)
+    const aTiempo = pendientes.filter((f) => f >= ayer && puedeMarcar(f, estado.hoy, marcas))
+    const tarde = pendientes.filter((f) => !aTiempo.includes(f))
+    if (tarde.length === 1)
+      avisos.push({ texto: `Tu Excel trae un entrenamiento del ${fechaLarga(tarde[0])} sin marcar. Cuenta para tus récords, no para la semana.` })
+    if (tarde.length > 1) // uno solo: varios avisos le quitarían su espacio al guerrero
+      avisos.push({ texto: `Tu Excel trae ${tarde.length} entrenamientos sin marcar esta semana. Cuentan para tus récords, no para la semana.` })
+    for (const fecha of aTiempo) avisos.push({ texto: `Tu Excel trae un entrenamiento del ${fechaLarga(fecha)}. Márcalo si fuiste al gym.` })
   }
   return avisos
 }

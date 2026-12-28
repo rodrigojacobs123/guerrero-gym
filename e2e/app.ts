@@ -47,3 +47,8 @@ export async function sembrar(page: Page, datos: Guardado) {
   }, datos)
   await page.reload()
 }
+
+/** Desde aquí, toda escritura falla como cuando el iPhone se queda sin espacio. */
+export const sinEspacio = (page: Page) => page.evaluate(() => {
+  IDBObjectStore.prototype.put = () => { throw new DOMException('sin espacio', 'QuotaExceededError') }
+})

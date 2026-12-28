@@ -31,6 +31,7 @@ export function App() {
           {pantalla === 'subir' && <Subir />}
           {pantalla === 'ajustes' && <Ajustes />}
         </div>
+        {app.fallo && <p className="fallo" role="alert">{app.fallo}</p>}
         <AvisoVersion />
         <BarraInferior actual={pantalla === 'ajustes' ? null : pantalla} alCambiar={setPantalla} />
       </main>

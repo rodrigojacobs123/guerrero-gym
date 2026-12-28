@@ -32,17 +32,22 @@ export function deshacer(g: Guardado, fecha: Fecha, ahora: Date): Guardado {
   return conMarca(g, { ...marca, cambiada: instante(ahora, marca.cambiada), borrada: true })
 }
 
-/** Una sola vez, al estrenar la app: los días de gym desde el inicio, antes de tener el botón. */
+/** Una sola vez, al estrenar la app: los días de gym desde el inicio, antes de tener el botón. Ese mismo día se puede corregir. */
 export function confirmarDiasPrevios(g: Guardado, fechas: Fecha[], ahora: Date): Guardado {
-  if (g.cargaInicial) return g
   const hoy = fechaMexico(ahora)
-  const ocupados = new Set(vigentes(g).map((m) => m.fecha))
-  return fechas
-    .filter((f) => f >= REGLAS.inicio && f <= hoy && !ocupados.has(f))
-    .reduce<Guardado>((previo, fecha) => conMarca(previo, {
-      fecha, creadaEl: hoy, origen: 'inicial', cambiada: instante(ahora, g.marcas[fecha]?.cambiada), borrada: false,
-    }), { ...g, cargaInicial: ahora.toISOString() })
+  if (g.cargaInicial && !puedeCorregirPrevios(g, hoy)) return g
+  const vigentesHoy = vigentes(g)
+  const ocupados = new Set(vigentesHoy.map((m) => m.fecha))
+  const marcas = { ...g.marcas }
+  for (const { fecha, origen } of vigentesHoy)
+    if (origen === 'inicial' && !fechas.includes(fecha)) marcas[fecha] = { ...marcas[fecha], cambiada: instante(ahora, marcas[fecha].cambiada), borrada: true }
+  for (const fecha of fechas.filter((f) => f >= REGLAS.inicio && f <= hoy && !ocupados.has(f)))
+    marcas[fecha] = { fecha, creadaEl: hoy, origen: marcas[fecha]?.origen ?? 'inicial', cambiada: instante(ahora, marcas[fecha]?.cambiada), borrada: false }
+  return { ...g, marcas, cargaInicial: g.cargaInicial ?? ahora.toISOString() }
 }
+
+export const puedeCorregirPrevios = (g: Guardado, hoy: Fecha) =>
+  g.cargaInicial !== null && fechaMexico(new Date(g.cargaInicial)) === hoy
 
 export function asignarZona(g: Guardado, ejercicio: string, zona: Zona | null, ahora: Date): Guardado {
   const anterior = Object.hasOwn(g.zonas, ejercicio) ? g.zonas[ejercicio] : undefined

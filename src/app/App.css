@@ -27,3 +27,12 @@
   font-size: 20px;
   line-height: 1.4;
 }
+
+.fallo {
+  margin: 0;
+  padding: 12px 20px;
+  border-left: 4px solid var(--oro);
+  background: #101a36;
+  font-size: 17px;
+  line-height: 1.35;
+}

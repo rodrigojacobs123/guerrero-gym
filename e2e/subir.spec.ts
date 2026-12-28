@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { asignarZona, confirmarDiasPrevios } from '../src/datos/acciones.ts'
 import { VACIO } from '../src/datos/tipos.ts'
 import { excel } from '../src/excel/fabricar.ts'
-import { abrirApp, enMexico } from './app'
+import { abrirApp, enMexico, sinEspacio } from './app'
 
 const PRESS = 'Press de prueba'
 const lunes = enMexico('2027-01-11')
@@ -113,4 +113,53 @@ test('el primer uso propone los días del Excel, deja corregirlos y solo pasa un
 test('sin token ni zonas, primero sugiere conectar el repositorio', async ({ page }) => {
   await abrirSubir(page, VACIO)
   await expect(page.getByText('Conecta primero tu repositorio en Ajustes: ahí están las zonas de tus ejercicios.')).toBeVisible()
+})
+
+test('un Excel anterior al inicio no gasta la confirmación de días previos', async ({ page }) => {
+  await abrirSubir(page, asignarZona(VACIO, PRESS, 'pecho', lunes))
+  const pregunta = page.getByRole('heading', { name: '¿Qué días fuiste al gym?' })
+  await elegir(page, await archivo('viejo.xlsx', '2026-12-07T16:00:00', ['2026-12-01', 60, 8]))
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(page.getByRole('heading', { name: 'Guardado' })).toBeVisible()
+  await page.getByRole('button', { name: 'Subir otro' }).click()
+  await expect(page.getByText('Tu último Excel es del 7 de diciembre.')).toBeVisible()
+  await expect(pregunta).toHaveCount(0)
+  await elegir(page, await archivo('nuevo.xlsx', '2027-01-10T20:00:00', ['2026-12-28', 60, 8]))
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(pregunta).toBeVisible()
+})
+
+test('confirmar cero días previos pide un segundo toque', async ({ page }) => {
+  await abrirSubir(page, asignarZona(VACIO, PRESS, 'pecho', lunes))
+  await elegir(page, await archivo('uno.xlsx', '2027-01-10T20:00:00', ['2026-12-28', 60, 8]))
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await page.getByRole('button', { name: 'lunes 28 de diciembre' }).click()
+  await page.getByRole('button', { name: 'Confirmar 0 días' }).click()
+  await expect(page.getByText('Días confirmados')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Sí, no fui ningún día' }).click()
+  await expect(page.getByText('Días confirmados')).toBeVisible()
+})
+
+test('los días previos se pueden corregir ese mismo día', async ({ page }) => {
+  await abrirSubir(page, asignarZona(VACIO, PRESS, 'pecho', lunes))
+  await elegir(page, await archivo('uno.xlsx', '2027-01-10T20:00:00', ['2026-12-28', 60, 8], ['2026-12-29', 60, 8]))
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await page.getByRole('button', { name: 'Confirmar 2 días' }).click()
+  await page.getByRole('button', { name: 'Corregir días previos' }).click()
+  await expect(page.getByRole('button', { name: 'lunes 28 de diciembre' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'lunes 28 de diciembre' }).click()
+  await page.getByRole('button', { name: 'Confirmar 1 día' }).click()
+  await page.getByRole('button', { name: 'Calendario' }).click()
+  await page.getByRole('button', { name: 'Mes anterior' }).click()
+  await expect(page.getByRole('cell', { name: /, marcado$/ })).toHaveCount(1)
+})
+
+test('si el teléfono no puede guardar, lo dice y no finge que guardó', async ({ page }) => {
+  await abrirSubir(page)
+  await elegir(page, await archivo('uno.xlsx', '2027-01-10T20:00:00', ['2027-01-05', 60, 8]))
+  await sinEspacio(page)
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(page.getByRole('alert')).toContainText('No pude guardar ese cambio')
+  await expect(page.getByRole('heading', { name: 'Guardado' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled()
 })

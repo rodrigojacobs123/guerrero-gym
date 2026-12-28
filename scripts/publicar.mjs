@@ -4,8 +4,8 @@ import { execFile, execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, rmSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { promisify } from 'node:util'
-import { archivosProhibidos, tieneLlave } from './revisar-privacidad.mjs'
 import { revisarDist } from './revisar-dist.mjs'
+import { revisarHistorial } from './revisar-historial.mjs'
 
 const correr = promisify(execFile)
 const git = (...argumentos) => execFileSync('git', argumentos, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).trim()
@@ -42,20 +42,15 @@ const ejercicios = Object.keys(JSON.parse(readFileSync('privado/zonas-ejercicios
 const problemas = revisarDist('dist', ejercicios)
 if (problemas.length) detener(`La app compilada tiene algo que no debe salir:\n  ${problemas.join('\n  ')}`)
 
-// Lo que se sube es toda la historia, no solo los archivos de hoy.
-const historia = [...new Set(git('log', 'main', '--name-only', '--format=', '-z').split('\0').map((r) => r.trim()).filter(Boolean))]
-const prohibidos = archivosProhibidos(historia)
-if (prohibidos.length) detener(`El historial tiene archivos privados:\n  ${prohibidos.join('\n  ')}`)
-const cambios = git('log', 'main', '-p', '--format=%B').toLowerCase()
-if (tieneLlave('historial', cambios)) detener('El historial contiene una llave.')
-const reales = ejercicios.filter((e) => cambios.includes(e.toLowerCase()))
-if (reales.length) detener(`El historial menciona ejercicios de tu tabla: ${reales.join(', ')}`)
+const enHistorial = revisarHistorial('.', 'main', ejercicios)
+if (enHistorial.length) detener(`El historial de git:\n  ${enHistorial.join('\n  ')}`)
 
 const publicada = git('ls-remote', 'origin', 'refs/heads/gh-pages', 'refs/heads/main')
 const remota = (rama) => publicada.split('\n').find((l) => l.endsWith(`/${rama}`))?.split('\t')[0]
 const nuevos = remota('main') ? git('log', '--oneline', `${remota('main')}..main`) : git('log', '--oneline', 'main')
 console.log(`\nSe hará público en ${git('remote', 'get-url', 'origin')}:`)
-console.log(`\nCódigo (rama main): ${git('ls-files').split('\n').length} archivos. Cambios nuevos:\n${nuevos.replace(/^/gm, '  ') || '  ninguno'}`)
+console.log(`\nCódigo (rama main):\n${git('ls-files').replace(/^/gm, '  ')}`)
+console.log(`\nCambios desde la última vez:\n${nuevos ? nuevos.replace(/^/gm, '  ') : '  ninguno'}`)
 console.log(`\nApp (rama gh-pages):\n${readdirSync('dist', { recursive: true }).sort().map((a) => `  ${a}`).join('\n')}`)
 
 const lector = createInterface({ input: process.stdin, output: process.stdout })
@@ -73,5 +68,5 @@ rmSync(indice, { force: true })
 const anterior = remota('gh-pages')
 if (anterior) git('fetch', '--quiet', 'origin', 'gh-pages')
 const commit = git('commit-tree', arbol, ...(anterior ? ['-p', anterior] : []), '-m', `Publicar ${git('rev-parse', '--short', 'main')}`)
-git('push', '--quiet', 'origin', 'main', `${commit}:refs/heads/gh-pages`)
+git('push', '--quiet', '--atomic', 'origin', 'main', `${commit}:refs/heads/gh-pages`)
 console.log('\nListo. GitHub tarda uno o dos minutos en mostrar la versión nueva.')

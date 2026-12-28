@@ -57,3 +57,10 @@ test('en zonas gana la última elección, y de los días previos se recuerda la 
   expect(aDatos(unir(copias[9], copias[8])).tabla).toEqual({ 'Press de prueba': { zona: 'hombros' } })
   expect(unir(copias[11], copias[10]).cargaInicial).toBe(lunes.toISOString())
 })
+
+test('si se confirma otra vez en otro equipo, mandan los días de la primera confirmación', () => {
+  const original = deshacer(marcar(confirmarDiasPrevios(VACIO, ['2026-12-28'], lunes), '2027-01-04', lunes), '2027-01-04', masTarde)
+  const reinstalada = confirmarDiasPrevios(VACIO, ['2026-12-28', '2026-12-29', '2027-01-04'], alFinal)
+  expect(fechas(unir(original, reinstalada))).toEqual(['2026-12-28'])
+  expect(fechas(unir(reinstalada, original))).toEqual(['2026-12-28'])
+})

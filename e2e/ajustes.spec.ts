@@ -75,3 +75,14 @@ test('el enlace para crear el token pide solo el permiso necesario', async ({ pa
   expect([enlace.origin, enlace.pathname]).toEqual(['https://github.com', '/settings/personal-access-tokens/new'])
   expect(Object.fromEntries(enlace.searchParams)).toEqual({ name: 'guerrero-gym', expires_in: '366', contents: 'write' })
 })
+
+test('si los datos del repositorio están dañados, Inicio lo señala', async ({ page }) => {
+  const github = await abrir(page)
+  await pegar(page, TOKEN_FALSO)
+  await expect(page.getByText('Todo está guardado en tu repositorio.')).toBeVisible()
+  github.poner('datos/marcas.json', 'roto')
+  await page.getByRole('button', { name: 'Sincronizar' }).click()
+  await expect(page.getByText('El archivo datos/marcas.json está dañado. No cambié nada.')).toBeVisible()
+  await page.getByRole('button', { name: 'Inicio' }).click()
+  await expect(page.getByRole('button', { name: 'Ajustes, hay un problema al sincronizar' })).toBeVisible()
+})

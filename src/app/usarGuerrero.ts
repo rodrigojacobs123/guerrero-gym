@@ -26,11 +26,13 @@ export type AppGuerrero = {
   guardado: Guardado
   estado: Estado
   hoy: Fecha
-  marcar(fecha: Fecha): Promise<void>
+  /** Las acciones dicen si quedó guardado. Si no, `fallo` lleva el mensaje. */
+  marcar(fecha: Fecha): Promise<boolean>
   /** Marca el día que sea al tocar, aunque la pantalla se haya quedado abierta desde ayer. */
-  marcarHoy(): Promise<void>
-  deshacer(fecha: Fecha): Promise<void>
-  aplicar(cambio: (g: Guardado) => Guardado): Promise<void>
+  marcarHoy(): Promise<boolean>
+  deshacer(fecha: Fecha): Promise<boolean>
+  aplicar(cambio: (g: Guardado) => Guardado): Promise<boolean>
+  fallo: string
   sincro: Sincro
 }
 
@@ -48,6 +50,7 @@ export function iniciarGuerrero(): { app: AppGuerrero | null; error: string } {
   const [hoy, setHoy] = useState(() => fechaMexico(new Date()))
   const [fase, setFase] = useState<Pick<Sincro, 'fase' | 'mensaje'>>({ fase: 'sin token' })
   const [error, setError] = useState('')
+  const [fallo, setFallo] = useState('')
   const enCurso = useRef<Promise<void> | null>(null)
   const repetir = useRef(false)
   const espera = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -117,11 +120,18 @@ export function iniciarGuerrero(): { app: AppGuerrero | null; error: string } {
   }, [almacen, sincronizarAhora])
 
   const aplicar = useCallback(async (cambio: (g: Guardado) => Guardado) => {
-    if (!almacen) return
-    setGuardado(await almacen.cambiar(cambio))
+    if (!almacen) return false
+    try {
+      setGuardado(await almacen.cambiar(cambio))
+    } catch {
+      setFallo('No pude guardar ese cambio. Revisa que tu iPhone tenga espacio libre e inténtalo otra vez.')
+      return false
+    }
+    setFallo('')
     setFase((f) => (f.fase === 'al día' ? { fase: 'pendiente' } : f))
     clearTimeout(espera.current)
     espera.current = setTimeout(() => void sincronizarAhora(), ESPERA_PARA_SUBIR)
+    return true
   }, [almacen, sincronizarAhora])
 
   const conectar = useCallback(async (token: string) => {
@@ -150,7 +160,7 @@ export function iniciarGuerrero(): { app: AppGuerrero | null; error: string } {
   )
 
   const app = useMemo(() => almacen && guardado && estado && {
-    almacen, guardado, estado, hoy, aplicar,
+    almacen, guardado, estado, hoy, aplicar, fallo,
     marcar: (fecha: Fecha) => aplicar((g) => acciones.marcar(g, fecha, new Date())),
     marcarHoy: () => {
       const ahora = new Date()
@@ -159,7 +169,7 @@ export function iniciarGuerrero(): { app: AppGuerrero | null; error: string } {
     },
     deshacer: (fecha: Fecha) => aplicar((g) => acciones.deshacer(g, fecha, new Date())),
     sincro: { ...fase, ahora: sincronizarAhora, conectar, desconectar },
-  }, [almacen, guardado, estado, hoy, aplicar, fase, sincronizarAhora, conectar, desconectar])
+  }, [almacen, guardado, estado, hoy, aplicar, fallo, fase, sincronizarAhora, conectar, desconectar])
 
   return { app, error }
 }

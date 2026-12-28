@@ -30,23 +30,32 @@ export function repartir({ marcas, zonas, historial, cargaInicial }: Guardado): 
 
 const esObjeto = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
+const danado = (ruta: string) => new Error(`El archivo ${ruta} está dañado. No cambié nada.`)
+
+/** Al unir gana el cambio más reciente: un registro sin fecha válida ganaría o perdería siempre. */
+function conFecha(ruta: string, registros: Record<string, any>) {
+  const valida = (v: unknown) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) && !Number.isNaN(Date.parse(v))
+  if (!Object.values(registros).every((r) => esObjeto(r) && valida(r.cambiada))) throw danado(ruta)
+  return registros
+}
+
 function abrir(ruta: string, contenido: unknown, ...partes: string[]): Record<string, any> {
   if (esObjeto(contenido) && typeof contenido.version === 'number' && contenido.version > 1)
     throw new Error('Tus datos vienen de una versión más nueva de la app. Actualízala para sincronizar.')
   if (!esObjeto(contenido) || contenido.version !== 1 || !partes.every((p) => esObjeto(contenido[p])))
-    throw new Error(`El archivo ${ruta} está dañado. No cambié nada.`)
+    throw danado(ruta)
   return contenido
 }
 
 export function juntar(archivos: Record<string, unknown>): Guardado {
   const g: Guardado = { ...VACIO, historial: { ...VACIO.historial, dias: {} } }
   for (const [ruta, contenido] of Object.entries(archivos)) {
-    if (ruta === MARCAS) g.marcas = abrir(ruta, contenido, 'marcas').marcas
-    else if (ruta === ZONAS) g.zonas = abrir(ruta, contenido, 'zonas').zonas
+    if (ruta === MARCAS) g.marcas = conFecha(ruta, abrir(ruta, contenido, 'marcas').marcas)
+    else if (ruta === ZONAS) g.zonas = conFecha(ruta, abrir(ruta, contenido, 'zonas').zonas)
     else if (ruta === EXPORTS) {
       const { exports, decisiones, cargaInicial } = abrir(ruta, contenido, 'decisiones')
-      if (!Array.isArray(exports)) throw new Error(`El archivo ${ruta} está dañado. No cambié nada.`)
-      g.historial = { ...g.historial, exports, decisiones }
+      if (!Array.isArray(exports)) throw danado(ruta)
+      g.historial = { ...g.historial, exports, decisiones: conFecha(ruta, decisiones) }
       g.cargaInicial = cargaInicial ?? null
     } else if (MES.test(ruta)) Object.assign(g.historial.dias, abrir(ruta, contenido, 'dias').dias)
   }

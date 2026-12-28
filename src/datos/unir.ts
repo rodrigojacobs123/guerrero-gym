@@ -1,5 +1,5 @@
 import type { Historial } from '../excel/fusionar.ts'
-import type { Guardado } from './tipos.ts'
+import type { Guardado, RegistroMarca } from './tipos.ts'
 
 /** Texto igual para contenidos iguales, sin importar el orden de las claves. */
 export function comoTexto(valor: unknown): string {
@@ -37,12 +37,17 @@ function unirHistoriales(a: Historial, b: Historial): Historial {
 
 /** Junta dos copias sin perder cambios. Da lo mismo en cualquier orden y se puede repetir. */
 export function unir(a: Guardado, b: Guardado): Guardado {
-  const confirmadas = [a.cargaInicial, b.cargaInicial].filter((c) => c !== null).sort()
+  const primera = [a.cargaInicial, b.cargaInicial].filter((c) => c !== null).sort()[0] ?? null
+  // Los días previos se confirman una sola vez: si se repitió en otro equipo, solo valen los de la primera.
+  const marcasDe = (g: Guardado) => g.cargaInicial === primera ? g.marcas
+    : Object.fromEntries(Object.entries(g.marcas).filter(([, m]) => m.origen !== 'inicial'))
+  // Y el botón manda sobre ellos, también cuando se usó para deshacer.
+  const orden = (m: RegistroMarca) => (m.origen === 'boton' ? '1' : '0') + m.cambiada
   return {
     version: 1,
-    marcas: masRecientes(a.marcas, b.marcas, (m) => m.cambiada),
+    marcas: masRecientes(marcasDe(a), marcasDe(b), orden),
     historial: unirHistoriales(a.historial, b.historial),
     zonas: masRecientes(a.zonas, b.zonas, (z) => z.cambiada),
-    cargaInicial: confirmadas[0] ?? null,
+    cargaInicial: primera,
   }
 }

@@ -54,3 +54,17 @@ test('guarda el arte con su versión', async () => {
   const guardado = (await a.leerArte('forma1/pelo.png'))!
   expect([guardado.sha, guardado.archivo.type, await guardado.archivo.text()]).toEqual(['abc', 'image/png', 'pelo'])
 })
+
+test('si iOS corta la base a media escritura, repite el cambio', async () => {
+  const a = await abrirAlmacen('cortada a medias')
+  const real = IDBObjectStore.prototype.put
+  let cortes = 1
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...datos) {
+    const pedido = real.apply(this, datos)
+    if (cortes-- > 0) this.transaction.abort()
+    return pedido
+  })
+  await a.cambiar((g) => marcar(g, '2027-01-04', lunes))
+  vi.restoreAllMocks()
+  expect(aDatos(await a.leer()).marcas).toHaveLength(1)
+})

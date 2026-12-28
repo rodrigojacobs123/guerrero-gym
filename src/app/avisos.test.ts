@@ -28,3 +28,13 @@ test('antes de la carga inicial pide confirmar; después avisa solo de la semana
     'Tu Excel trae un entrenamiento del jueves 7 de enero. Márcalo si fuiste al gym.',
   ])
 })
+
+test('varios días que ya no se pueden marcar van en un solo aviso', () => {
+  const g = confirmarDiasPrevios(conExcel('2027-01-09T20:00:00', '2027-01-04', '2027-01-05', '2027-01-06'), [], el('2027-01-09'))
+  expect(textos(g, '2027-01-09')).toEqual(['Tu Excel trae 3 entrenamientos sin marcar esta semana. Cuentan para tus récords, no para la semana.'])
+})
+
+test('antes del inicio explica por qué no se puede marcar', () => {
+  expect(textos(VACIO, '2026-12-27')).toEqual(['Empiezas el lunes 28 de diciembre. Ese día se activa el botón.'])
+  expect(textos(VACIO, '2026-12-28')).toEqual([])
+})

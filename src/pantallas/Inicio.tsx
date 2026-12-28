@@ -28,11 +28,10 @@ export function Inicio({ activa, irA }: Props) {
   )
   const ayer = sumarDias(hoy, -1)
   const { forma, puntos, siguienteUmbral, racha } = estado
-  const conProblema = sincro.fase === 'token' || sincro.fase === 'permiso'
+  const conProblema = ['token', 'permiso', 'github'].includes(sincro.fase)
 
-  const cargar = async (accion: Promise<void>) => {
-    await accion
-    setDestello((n) => n + 1)
+  const cargar = async (accion: Promise<boolean>) => {
+    if (await accion) setDestello((n) => n + 1)
   }
 
   return (
@@ -40,7 +39,7 @@ export function Inicio({ activa, irA }: Props) {
       <header>
         <h1>{FORMAS[forma - 1]}</h1>
         <p>Forma {forma} de {FORMAS.length}</p>
-        <button type="button" onClick={() => irA('ajustes')} aria-label={conProblema ? 'Ajustes, hay un problema con el token' : 'Ajustes'}
+        <button type="button" onClick={() => irA('ajustes')} aria-label={conProblema ? 'Ajustes, hay un problema al sincronizar' : 'Ajustes'}
           data-problema={conProblema || undefined}>
           <Icono nombre="ajustes" />
         </button>

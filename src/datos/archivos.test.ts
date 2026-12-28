@@ -33,3 +33,10 @@ test('ignora archivos que no conoce y rechaza los que no entiende', () => {
   for (const roto of [null, [], 'texto', { version: 1 }, { version: 1, marcas: [] }])
     expect(() => juntar({ 'datos/marcas.json': roto })).toThrow('datos/marcas.json está dañado')
 })
+
+test('rechaza registros sin una fecha de cambio válida: ganarían siempre al unir', () => {
+  for (const cambiada of [undefined, '', 'ayer', 5]) {
+    expect(() => juntar({ 'datos/zonas.json': { version: 1, zonas: { X: { zona: 'pecho', cambiada } } } })).toThrow('datos/zonas.json está dañado')
+    expect(() => juntar({ 'datos/marcas.json': { version: 1, marcas: { '2027-01-04': { cambiada } } } })).toThrow('datos/marcas.json está dañado')
+  }
+})

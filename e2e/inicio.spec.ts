@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { abrirApp, conDias, enMexico } from './app'
+import { abrirApp, conDias, enMexico, sinEspacio } from './app'
 
 const hoyFui = 'Hoy fui al gym'
 
@@ -78,4 +78,12 @@ test('la isla dinámica no tapa al guerrero ni el nombre de la forma', async ({ 
   expect((await page.getByRole('heading', { name: 'Despertar' }).boundingBox())!.y).toBeGreaterThanOrEqual(59)
   const barra = (await page.getByRole('button', { name: 'Calendario' }).boundingBox())!
   expect(barra.y + barra.height).toBeLessThanOrEqual(852 - 34)
+})
+
+test('si no se puede guardar la marca, lo dice en vez de quedarse callado', async ({ page }) => {
+  await abrirApp(page)
+  await sinEspacio(page)
+  await page.getByRole('button', { name: 'Hoy fui al gym' }).click()
+  await expect(page.getByRole('alert')).toContainText('No pude guardar ese cambio')
+  await expect(page.getByRole('button', { name: 'Hoy fui al gym' })).toBeVisible()
 })
