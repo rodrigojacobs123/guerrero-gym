@@ -67,8 +67,8 @@ test('movimiento reducido quita partículas y rayos, y los devuelve', async ({ p
 
 test('se recupera si Safari libera la gráfica', async ({ page }) => {
   await abrir(page)
-  await page.evaluate(() => window.guerrero!.fijarMovimientoReducido(true))
   await congelar(page) // quieto, lo que se recupera debe ser idéntico
+  await page.evaluate(() => window.guerrero!.fijarMovimientoReducido(true))
   const antes = await foto(page)
   const mover = (accion: 'loseContext' | 'restoreContext') =>
     page.evaluate((accion) => {
