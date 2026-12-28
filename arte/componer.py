@@ -1,0 +1,163 @@
+"""Convierte las ilustraciones aprobadas en las capas que anima la app.
+
+    python -m arte.componer privado/arte/forma1
+
+Lee crudo/{delgado,musculoso,ojos,sin_pelo}.png y zonas.json; escribe final/.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+TAMANO = (1024, 1536)
+PARECIDO_MINIMO = 0.85
+BORDE_SUAVE = 8
+
+
+class ErrorAlineacion(Exception):
+    """La variante no conserva la pose; no se puede usar."""
+
+
+def _gris(imagen: Image.Image) -> np.ndarray:
+    fondo = Image.new("RGBA", imagen.size, (128, 128, 128, 255))
+    return np.asarray(Image.alpha_composite(fondo, imagen).convert("L"), dtype=np.float32) / 255
+
+
+def _mascara_cajas(tamano, cajas) -> np.ndarray:
+    ancho, alto = tamano
+    mascara = np.zeros((alto, ancho), np.uint8)
+    for x0, y0, x1, y1 in cajas:
+        mascara[int(y0 * alto) : int(y1 * alto), int(x0 * ancho) : int(x1 * ancho)] = 255
+    return mascara
+
+
+def alinear(base: Image.Image, variante: Image.Image, cajas_fijas) -> tuple[Image.Image, float]:
+    """Mueve la variante para que coincida con la base, midiendo solo lo que no debía cambiar."""
+    if variante.size != base.size:
+        variante = variante.resize(base.size, Image.Resampling.LANCZOS)
+    a, b = _gris(base), _gris(variante)
+    mascara = _mascara_cajas(base.size, cajas_fijas)
+    matriz = np.eye(2, 3, dtype=np.float32)
+    criterio = (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 120, 1e-6)
+    parecido = 0.0
+    try:
+        for escala in (0.125, 0.25, 0.5, 1.0):
+            chica = lambda m: cv2.resize(m, None, fx=escala, fy=escala, interpolation=cv2.INTER_AREA)
+            m = matriz.copy()
+            m[:, 2] *= escala
+            parecido, m = cv2.findTransformECC(
+                chica(a), chica(b), m, cv2.MOTION_AFFINE, criterio, chica(mascara), 5
+            )
+            m[:, 2] /= escala
+            matriz = m
+    except cv2.error as error:
+        raise ErrorAlineacion("La variante cambió de pose y no se pudo alinear.") from error
+
+    deformacion = np.abs(matriz[:, :2] - np.eye(2)).max()
+    if parecido < PARECIDO_MINIMO or deformacion > 0.15:
+        raise ErrorAlineacion(f"La variante no coincide con la original (parecido {parecido:.2f}).")
+
+    # Se mueve con el color ya multiplicado por su transparencia, para no crear orillas oscuras.
+    datos = np.asarray(variante, dtype=np.float32) / 255
+    datos = np.dstack([datos[..., :3] * datos[..., 3:], datos[..., 3]])
+    movida = cv2.warpAffine(
+        datos, matriz, base.size, flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP
+    ).clip(0, 1)
+    alfa = movida[..., 3:]
+    color = np.divide(movida[..., :3], alfa, out=np.zeros_like(movida[..., :3]), where=alfa > 1e-4)
+    final = np.dstack([color.clip(0, 1), alfa[..., 0]])
+    return Image.fromarray((final * 255).round().astype(np.uint8), "RGBA"), float(parecido)
+
+
+def _mascara_poligono(poligono, tamano=TAMANO, borde=BORDE_SUAVE) -> np.ndarray:
+    ancho, alto = tamano
+    dibujo = Image.new("L", tamano, 0)
+    ImageDraw.Draw(dibujo).polygon([(x * ancho, y * alto) for x, y in poligono], fill=255)
+    return np.asarray(dibujo.filter(ImageFilter.GaussianBlur(borde / 2)), dtype=np.float32) / 255
+
+
+def _con_alfa(imagen: np.ndarray, alfa: np.ndarray) -> Image.Image:
+    salida = imagen.copy()
+    salida[..., 3] = imagen[..., 3] * alfa
+    return Image.fromarray(salida.round().clip(0, 255).astype(np.uint8), "RGBA")
+
+
+def _mezclar(a: np.ndarray, b: np.ndarray, peso: np.ndarray) -> Image.Image:
+    """a donde peso es 0, b donde peso es 1, respetando la transparencia de ambas."""
+    peso = peso[..., None]
+    alfa = a[..., 3:] * (1 - peso) + b[..., 3:] * peso
+    color = a[..., :3] * a[..., 3:] * (1 - peso) + b[..., :3] * b[..., 3:] * peso
+    color = np.divide(color, alfa, out=np.zeros_like(color), where=alfa > 0)
+    return Image.fromarray(np.dstack([color, alfa]).round().clip(0, 255).astype(np.uint8), "RGBA")
+
+
+def _capa_pelo(base: np.ndarray, sin_pelo: np.ndarray, poligono) -> np.ndarray:
+    """Es pelo lo que cambia entre las dos versiones, dentro de la zona marcada."""
+    visible_a = base[..., :3] * base[..., 3:] / 255
+    visible_b = sin_pelo[..., :3] * sin_pelo[..., 3:] / 255
+    cambio = np.maximum(
+        np.abs(visible_a - visible_b).max(axis=2), np.abs(base[..., 3] - sin_pelo[..., 3])
+    )
+    cambio = cv2.GaussianBlur(cambio, (0, 0), 1.2)
+    return ((cambio - 10) / 20).clip(0, 1) * _mascara_poligono(poligono)
+
+
+def _silueta(*capas: Image.Image) -> Image.Image:
+    """Distancia aproximada al cuerpo en tres alcances: cerca (R), media (G) y lejos (B)."""
+    alfa = np.maximum.reduce([np.asarray(c)[..., 3] for c in capas])
+    cuerpo = Image.fromarray(alfa, "L")
+    return Image.merge("RGB", [cuerpo.filter(ImageFilter.GaussianBlur(r)) for r in (10, 36, 90)])
+
+
+def componer(carpeta: Path, zonas: dict) -> list[Path]:
+    crudas = {}
+    for nombre in ("delgado", "musculoso", "ojos", "sin_pelo"):
+        ruta = carpeta / "crudo" / f"{nombre}.png"
+        if not ruta.exists():
+            raise FileNotFoundError(f"Falta {ruta}")
+        with Image.open(ruta) as abierta:
+            crudas[nombre] = abierta.convert("RGBA")
+
+    base = crudas["delgado"].resize(TAMANO, Image.Resampling.LANCZOS)
+    cajas = zonas["fijas"]
+    musculoso, _ = alinear(base, crudas["musculoso"], cajas)
+    ojos, _ = alinear(base, crudas["ojos"], cajas)
+    # Sin pelo la cabeza sí cambia: se alinea con las demás zonas fijas.
+    sin_pelo, _ = alinear(base, crudas["sin_pelo"], cajas[1:])
+
+    a, o, s = (np.asarray(i, dtype=np.float32) for i in (base, ojos, sin_pelo))
+    pelo = _capa_pelo(a, s, zonas["pelo"])
+    capas = {
+        "delgado": _mezclar(a, s, _mascara_poligono(zonas["pelo"])),
+        "musculoso": musculoso,
+        "pelo": _con_alfa(a, pelo),
+        "ojos": _con_alfa(o, _mascara_poligono(zonas["ojos"])),
+        "silueta": _silueta(base, musculoso),
+    }
+
+    final = carpeta / "final"
+    final.mkdir(parents=True, exist_ok=True)
+    rutas = []
+    for nombre, capa in capas.items():
+        capa.save(final / f"{nombre}.png")
+        rutas.append(final / f"{nombre}.png")
+    (final / "zonas.json").write_text(json.dumps(zonas), encoding="utf-8")
+    return rutas
+
+
+def main() -> None:
+    carpeta = Path(sys.argv[1])
+    zonas = json.loads((carpeta / "zonas.json").read_text(encoding="utf-8"))
+    try:
+        rutas = componer(carpeta, zonas)
+    except (ErrorAlineacion, FileNotFoundError) as error:
+        sys.exit(str(error))
+    print("Capas listas:\n" + "\n".join(f"  {r}" for r in rutas))
+
+
+if __name__ == "__main__":
+    main()

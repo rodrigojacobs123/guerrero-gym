@@ -1,0 +1,134 @@
+"""Dibuja un maniquí inventado para probar la animación sin gastar en imágenes.
+
+    python -m arte.prueba privado/arte/prueba
+"""
+
+import json
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+ANCHO, ALTO, CENTRO = 1024, 1536, 512
+S = 2  # se dibuja al doble y se reduce, para tener orillas suaves
+PIEL, SOMBRA, LINEA = (196, 140, 104), (158, 104, 78), (28, 20, 30)
+TELA, VENDA, PELO = (30, 34, 52), (70, 74, 92), (44, 30, 28)
+
+
+def _punto(x, y):
+    return (x * S, y * S)
+
+
+def _poligono(d, puntos, color, linea=5):
+    escalados = [_punto(*p) for p in puntos]
+    d.polygon(escalados, fill=color)
+    d.line([*escalados, escalados[0], escalados[1]], fill=LINEA, width=linea * S, joint="curve")
+
+
+def _elipse(d, x, y, rx, ry, color, linea=5):
+    d.ellipse([*_punto(x - rx, y - ry), *_punto(x + rx, y + ry)], fill=color, outline=LINEA, width=linea * S)
+
+
+def _tramo(d, a, b, grosor, color):
+    for ancho, tono in ((grosor + 10, LINEA), (grosor, color)):
+        d.line([_punto(*a), _punto(*b)], fill=tono, width=int(ancho * S))
+        for x, y in (a, b):
+            r = ancho / 2
+            d.ellipse([*_punto(x - r, y - r), *_punto(x + r, y + r)], fill=tono)
+
+
+def dibujar(musculo: float, ojos_abiertos=True, con_pelo=True) -> Image.Image:
+    v = lambda delgado, fuerte: delgado + (fuerte - delgado) * musculo
+    imagen = Image.new("RGBA", (ANCHO * S, ALTO * S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(imagen)
+
+    for lado in (-1, 1):  # piernas y pies: iguales en todas las versiones
+        _elipse(d, CENTRO + lado * 135, 1418, 58, 26, TELA)
+        _poligono(d, [(CENTRO + lado * 4, 740), (CENTRO + lado * 112, 740), (CENTRO + lado * 172, 1400),
+                      (CENTRO + lado * 88, 1400)], TELA)
+
+    cuello, hombro, dorsal = v(38, 52), v(150, 182), v(130, 184)
+    _poligono(d, [(CENTRO - cuello, 270), (CENTRO + cuello, 270), (CENTRO + hombro, v(362, 346)),
+                  (CENTRO + dorsal, 500), (CENTRO + 102, 745), (CENTRO - 102, 745),
+                  (CENTRO - dorsal, 500), (CENTRO - hombro, v(362, 346))], PIEL)
+    for lado in (-1, 1):  # pecho
+        _elipse(d, CENTRO + lado * v(62, 78), 440, v(58, 82), v(44, 60), PIEL if lado < 0 else SOMBRA, 4)
+    for fila in range(3):  # abdomen
+        for lado in (-1, 1):
+            _elipse(d, CENTRO + lado * 30, 565 + fila * 56, 27, 24, PIEL if lado < 0 else SOMBRA, 3)
+    _poligono(d, [(CENTRO - 112, 728), (CENTRO + 112, 728), (CENTRO + 114, 772), (CENTRO - 114, 772)], VENDA)
+
+    for lado in (-1, 1):
+        tono = PIEL if lado < 0 else SOMBRA
+        codo, mano = (CENTRO + lado * 282, 612), (CENTRO + lado * 318, 800)
+        _tramo(d, codo, mano, v(46, 64), tono)
+        _tramo(d, (CENTRO + lado * 178, 410), codo, v(56, 86), tono)
+        _tramo(d, (CENTRO + lado * 311, 765), mano, 58, VENDA)
+        _elipse(d, CENTRO + lado * v(168, 190), 398, v(50, 78), v(60, 84), tono)
+
+    if con_pelo:
+        _elipse(d, CENTRO, 176, 92, 104, PELO)
+    _elipse(d, CENTRO, 192, 74, 92, PIEL)
+    for lado in (-1, 1):
+        x = CENTRO + lado * 30
+        d.line([_punto(x - 18, 172), _punto(x + 18, 170)], fill=LINEA, width=7 * S)
+        if ojos_abiertos:
+            _elipse(d, x, 194, 16, 9, (245, 245, 245), 3)
+            _elipse(d, x, 194, 6, 7, (50, 34, 28), 2)
+        else:
+            d.line([_punto(x - 16, 197), _punto(x + 16, 197)], fill=LINEA, width=5 * S)
+    d.line([_punto(CENTRO, 205), _punto(CENTRO + 6, 226), _punto(CENTRO - 4, 228)], fill=LINEA, width=3 * S)
+    d.line([_punto(CENTRO - 20, 250), _punto(CENTRO + 20, 249)], fill=LINEA, width=4 * S)
+    if con_pelo:
+        _poligono(d, [(424, 190), (428, 110), (470, 66), (530, 58), (588, 88), (602, 188), (580, 140),
+                      (548, 150), (520, 122), (488, 152), (456, 134)], PELO)
+    return imagen.resize((ANCHO, ALTO), Image.Resampling.LANCZOS)
+
+
+def _n(x, y):
+    return [round(x / ANCHO, 4), round(y / ALTO, 4)]
+
+
+def _espejo(puntos):
+    return [[_n(CENTRO + lado * x, y) for x, y in puntos] for lado in (-1, 1)]
+
+
+def zonas_de_prueba() -> dict:
+    contorno = [  # (delgado) -> (musculoso), medido desde el centro
+        ((218, 398), (268, 398)), ((168, 338), (190, 314)), ((205, 440), (252, 450)),
+        ((130, 500), (184, 500)), ((118, 600), (152, 600)), ((104, 700), (108, 700)),
+    ]
+    return {
+        "cabeza": [*_n(416, 54), *_n(608, 284)],
+        "fijas": [[*_n(410, 50), *_n(614, 266)], [*_n(330, 780), *_n(694, 1450)]],
+        "zonas": {
+            "hombros": _espejo([(128, 322), (200, 300), (282, 350), (282, 460), (214, 486), (150, 462)]),
+            "espalda": _espejo([(100, 480), (150, 470), (190, 490), (190, 590), (120, 700), (92, 690)]),
+        },
+        "pares": [
+            {"de": _n(CENTRO + lado * a[0], a[1]), "a": _n(CENTRO + lado * b[0], b[1])}
+            for a, b in contorno for lado in (-1, 1)
+        ],
+        "pelo": [_n(400, 40), _n(624, 40), _n(624, 200), _n(596, 290), _n(428, 290), _n(400, 200)],
+        "ojos": [_n(458, 180), _n(566, 180), _n(566, 210), _n(458, 210)],
+    }
+
+
+def crear_prueba(carpeta: Path) -> dict:
+    crudo = carpeta / "crudo"
+    crudo.mkdir(parents=True, exist_ok=True)
+    dibujar(0).save(crudo / "delgado.png")
+    dibujar(1).save(crudo / "musculoso.png")
+    dibujar(0, ojos_abiertos=False).save(crudo / "ojos.png")
+    dibujar(0, con_pelo=False).save(crudo / "sin_pelo.png")
+    zonas = zonas_de_prueba()
+    (carpeta / "zonas.json").write_text(json.dumps(zonas, indent=1), encoding="utf-8")
+    return zonas
+
+
+if __name__ == "__main__":
+    from arte.componer import componer
+
+    destino = Path(sys.argv[1])
+    componer(destino, crear_prueba(destino))
+    print(f"Arte de prueba en {destino / 'final'}")
