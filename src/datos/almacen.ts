@@ -8,7 +8,8 @@ export interface Almacen {
   leerToken(): Promise<string | null>
   guardarToken(token: string | null): Promise<void>
   leerArte(ruta: string): Promise<{ sha: string; archivo: Blob } | null>
-  guardarArte(ruta: string, sha: string, archivo: Blob): Promise<void>
+  /** Todo en una transacción: o quedan todos los archivos o ninguno. */
+  guardarArte(archivos: { ruta: string; sha: string; archivo: Blob }[]): Promise<void>
 }
 
 interface Esquema extends DBSchema {
@@ -64,9 +65,14 @@ export async function abrirAlmacen(nombre = 'guerrero'): Promise<Almacen> {
       const guardado = await bd.get('arte', ruta)
       return guardado ? { sha: guardado.sha, archivo: new Blob([guardado.bytes], { type: guardado.tipo }) } : null
     }),
-    guardarArte: async (ruta, sha, archivo) => {
-      const bytes = await archivo.arrayBuffer()
-      await usar((bd) => bd.put('arte', { sha, tipo: archivo.type, bytes }, ruta))
+    guardarArte: async (archivos) => {
+      // Los bytes se leen antes: IndexedDB cierra la transacción si se espera otra cosa.
+      const listos = await Promise.all(archivos.map(async ({ ruta, sha, archivo }) =>
+        ({ ruta, valor: { sha, tipo: archivo.type, bytes: await archivo.arrayBuffer() } })))
+      await usar(async (bd) => {
+        const tx = bd.transaction('arte', 'readwrite')
+        await Promise.all([...listos.map(({ ruta, valor }) => tx.store.put(valor, ruta)), tx.done])
+      })
     },
   }
 }

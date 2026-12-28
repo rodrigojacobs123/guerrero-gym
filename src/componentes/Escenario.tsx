@@ -10,6 +10,8 @@ const SIN_ARTE = 'Aún no está el arte de tu guerrero.'
 type Props = {
   /** null si todavía no hay arte en el teléfono; undefined mientras se busca. */
   fuente: FuenteDeArte | null | undefined
+  /** Está bajando del repo privado. */
+  descargando: boolean
   niveles: Niveles
   /** De 0 a 1. */
   aura: number
@@ -19,7 +21,7 @@ type Props = {
   destello: number
 }
 
-export function Escenario({ fuente, niveles, aura, activo, destello }: Props) {
+export function Escenario({ fuente, descargando, niveles, aura, activo, destello }: Props) {
   const caja = useRef<HTMLDivElement>(null)
   const [guerrero, setGuerrero] = useState<Guerrero | null>(null)
   const [mensaje, setMensaje] = useState('')
@@ -78,7 +80,7 @@ export function Escenario({ fuente, niveles, aura, activo, destello }: Props) {
   return (
     <div className="escena">
       <div className="lienzo" ref={caja} />
-      {mensaje && <p>{mensaje}</p>}
+      {mensaje && <p>{mensaje === SIN_ARTE && descargando ? 'Descargando a tu guerrero…' : mensaje}</p>}
     </div>
   )
 }

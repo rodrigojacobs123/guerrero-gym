@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { calcularAvisos } from '../app/avisos'
 import { diaSemana, FORMAS, plural } from '../app/textos'
+import { usarArte } from '../app/usarArte'
 import { usarGuerrero } from '../app/usarGuerrero'
 import { Escenario } from '../componentes/Escenario'
 import { Icono } from '../componentes/Iconos'
@@ -13,11 +14,10 @@ import './Inicio.css'
 
 type Props = { activa: boolean; irA: (pantalla: 'subir' | 'ajustes') => void }
 
-// En desarrollo el arte sale de la carpeta privada de la Mac.
-const deLaMac = import.meta.env.DEV ? (archivo: string) => `/arte-privado/forma1/${archivo}` : null
-
 export function Inicio({ activa, irA }: Props) {
-  const { estado, guardado, hoy, marcar, marcarHoy, deshacer, sincro } = usarGuerrero()
+  const app = usarGuerrero()
+  const { estado, guardado, hoy, marcar, marcarHoy, deshacer, sincro } = app
+  const { fuente, descargando } = usarArte(app)
   const [destello, setDestello] = useState(0)
   const marcas = useMemo(() => aDatos(guardado).marcas, [guardado])
   const marcados = useMemo(() => new Set(marcas.map((m) => m.fecha)), [marcas])
@@ -46,7 +46,7 @@ export function Inicio({ activa, irA }: Props) {
         </button>
       </header>
 
-      <Escenario fuente={deLaMac} niveles={niveles} aura={estado.aura} activo={activa} destello={destello} />
+      <Escenario fuente={fuente} descargando={descargando} niveles={niveles} aura={estado.aura} activo={activa} destello={destello} />
 
       <div className="mando">
         {avisos.map(({ texto, ir }) => ir

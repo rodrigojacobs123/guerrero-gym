@@ -50,7 +50,7 @@ test('guarda y quita el token, aparte de los datos', async () => {
 test('guarda el arte con su versión', async () => {
   const a = await abrirAlmacen('arte')
   expect(await a.leerArte('forma1/pelo.png')).toBeNull()
-  await a.guardarArte('forma1/pelo.png', 'abc', new Blob(['pelo'], { type: 'image/png' }))
+  await a.guardarArte([{ ruta: 'forma1/pelo.png', sha: 'abc', archivo: new Blob(['pelo'], { type: 'image/png' }) }])
   const guardado = (await a.leerArte('forma1/pelo.png'))!
   expect([guardado.sha, guardado.archivo.type, await guardado.archivo.text()]).toEqual(['abc', 'image/png', 'pelo'])
 })
