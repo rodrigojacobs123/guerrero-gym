@@ -1,6 +1,7 @@
 import { Buffer, BufferUsage, Container, ImageSource, Mesh, MeshGeometry, Shader, Texture } from 'pixi.js'
 import type { Vista } from '../datos/arte'
 import { ALTO, ANCHO, crearAura, type Aura } from './efectos'
+import type { EfectosDeForma } from './formas'
 import { calcularMezcla, crearRejilla, uvMusculoso } from './malla'
 import { CUERPO, PELO } from './shaders'
 import type { DatosZonas, Niveles, Rejilla } from './tipos'
@@ -79,7 +80,7 @@ export class Cuerpo {
   private readonly mezcla: Buffer
   private readonly auras: Aura[]
 
-  constructor(private readonly arte: Arte) {
+  constructor(private readonly arte: Arte, forma: EfectosDeForma) {
     const { datos, texturas } = arte
     this.rejilla = crearRejilla(datos.campo.cols, datos.campo.filas)
     const inicial = calcularMezcla(this.rejilla, datos, {})
@@ -130,11 +131,16 @@ export class Cuerpo {
     const trasera = crearAura(texturas.silueta!, 'trasera', this.rejilla)
     const delantera = crearAura(texturas.silueta!, 'delantera', this.rejilla)
     this.auras = [trasera, delantera]
+    this.fijarForma(forma)
     this.capa.addChild(trasera.vista, this.cuerpo, this.pelo, delantera.vista)
   }
 
   get vista() {
     return this.arte.vista
+  }
+
+  fijarForma(forma: EfectosDeForma) {
+    for (const aura of this.auras) aura.fijarForma(forma)
   }
 
   aplicarNiveles(niveles: Niveles) {

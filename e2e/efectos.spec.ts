@@ -65,6 +65,62 @@ test('movimiento reducido quita partículas y rayos, y los devuelve', async ({ p
   expect(await ver(false)).toEqual({ particulas: true, rayos: true })
 })
 
+test('cada forma se distingue de la anterior aun quieta, sin rayos ni partículas', async ({ page }) => {
+  await abrir(page)
+  await congelar(page)
+  const verForma = async (forma: number) => {
+    await page.evaluate((f) => {
+      window.guerrero!.fijarMovimientoReducido(true)
+      window.guerrero!.fijarAura(0.7)
+      window.guerrero!.fijarForma(f as 1)
+    }, forma)
+    return foto(page)
+  }
+  const primera = await verForma(1)
+  let anterior = primera
+  for (let forma = 2; forma <= 6; forma++) {
+    const actual = await verForma(forma)
+    expect(await cambios(page, anterior, actual, TODO), `forma ${forma}`).toBeGreaterThan(0.05)
+    anterior = actual
+  }
+  // Regresar a la primera no deja nada de las demás.
+  expect(await cambios(page, primera, await verForma(1), TODO)).toBeLessThan(0.001)
+})
+
+test('los rayos llegan solos desde la forma 2, y con movimiento reducido en ninguna', async ({ page }) => {
+  await abrir(page)
+  const ver = (forma: number, reducido: boolean) =>
+    page.evaluate(({ f, r }) => {
+      window.guerrero!.fijarForma(f as 1)
+      window.guerrero!.fijarMovimientoReducido(r)
+      return window.guerrero!.visibles()
+    }, { f: forma, r: reducido })
+  expect((await ver(1, false)).rayos).toBe(false)
+  for (let forma = 2; forma <= 6; forma++) {
+    expect(await ver(forma, false)).toEqual({ particulas: true, rayos: true })
+    expect(await ver(forma, true)).toEqual({ particulas: false, rayos: false })
+  }
+})
+
+test('de espaldas conserva los efectos de su forma', async ({ page }) => {
+  await abrir(page)
+  await page.evaluate(async () => {
+    const g = window.guerrero!
+    g.fijarForma(4)
+    g.fijarAura(0.7)
+    const fuente = async (a: string) => (await fetch(`/arte-privado/prueba/espalda/${a}`)).blob()
+    await g.cambiarVista(fuente, 'espalda', 0)
+  })
+  await congelar(page)
+  await page.evaluate(() => window.guerrero!.fijarMovimientoReducido(true))
+  const alLlegar = await foto(page)
+  await page.evaluate(() => window.guerrero!.fijarForma(1))
+  const azulada = await foto(page)
+  expect(await cambios(page, alLlegar, azulada, TODO)).toBeGreaterThan(0.05)
+  await page.evaluate(() => window.guerrero!.fijarForma(4))
+  expect(await cambios(page, alLlegar, await foto(page), TODO)).toBeLessThan(0.001)
+})
+
 test('se recupera si Safari libera la gráfica', async ({ page }) => {
   await abrir(page)
   await congelar(page) // quieto, lo que se recupera debe ser idéntico

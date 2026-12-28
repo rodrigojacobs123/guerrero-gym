@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { NOMBRE_ZONA } from '../app/textos'
+import { FORMAS, NOMBRE_ZONA } from '../app/textos'
 import { carpetaDe } from '../datos/arte'
+import type { NumeroDeForma } from '../guerrero/formas'
 import { ArteFaltante, Guerrero } from '../guerrero/Guerrero'
 import type { Zona } from '../reglas/tipos'
 import './demo.css'
@@ -50,6 +51,7 @@ export function Demo() {
   const [zona, setZona] = useState<Zona>('hombros')
   const [creciendo, setCreciendo] = useState(false)
   const [aura, setAura] = useState(50)
+  const [efectos, setEfectos] = useState<NumeroDeForma>(1)
   const [rayos, setRayos] = useState(false)
   const [reducido, setReducido] = useState(() => matchMedia(REDUCIR).matches)
   const [fps, setFps] = useState(0)
@@ -83,6 +85,7 @@ export function Demo() {
   }, [forma, vista])
 
   useEffect(() => guerrero?.fijarAura(aura / 100), [guerrero, aura])
+  useEffect(() => guerrero?.fijarForma(efectos), [guerrero, efectos])
   useEffect(() => guerrero?.fijarRayos(rayos), [guerrero, rayos])
   useEffect(() => guerrero?.fijarMovimientoReducido(reducido), [guerrero, reducido])
 
@@ -146,6 +149,12 @@ export function Demo() {
           <label htmlFor="control-zona">Zona</label>
           <select id="control-zona" value={zona} onChange={(e) => setZona(e.target.value as Zona)}>
             {ZONAS.map((z) => <option key={z} value={z}>{NOMBRE_ZONA[z]}</option>)}
+          </select>
+        </div>
+        <div className="zona">
+          <label htmlFor="control-efectos">Efectos</label>
+          <select id="control-efectos" value={efectos} onChange={(e) => setEfectos(Number(e.target.value) as NumeroDeForma)}>
+            {FORMAS.map((nombre, i) => <option key={nombre} value={i + 1}>{nombre}</option>)}
           </select>
         </div>
         <Deslizador

@@ -1,8 +1,9 @@
 import {
   Color, Container, Graphics, Mesh, MeshGeometry, Particle, ParticleContainer, Rectangle, Shader, Sprite, Texture,
 } from 'pixi.js'
+import { FORMAS_VISUALES, type EfectosDeForma } from './formas'
 import { conMargen, MARGEN } from './malla'
-import { AURA } from './shaders'
+import { AURA, COLUMNA, MANTO } from './shaders'
 import type { Rejilla } from './tipos'
 
 export const ANCHO = 1024
@@ -13,6 +14,7 @@ const NUCLEO = '#9CC8FF'
 export interface Aura extends Efecto {
   /** Sigue al cuerpo cuando cambia de tamaño. */
   deformar(posiciones: Float32Array): void
+  fijarForma(forma: EfectosDeForma): void
 }
 
 export interface Efecto {
@@ -20,6 +22,12 @@ export interface Efecto {
   /** `segundos` es el tiempo total de animación; `intensidad` va de 0 a 1. */
   actualizar(segundos: number, intensidad: number): void
   destruir(): void
+}
+
+/** Los colores de una forma, como los pide un shader. */
+const colores = ({ aura, nucleo, borde }: EfectosDeForma) => {
+  const vec3 = (color: string) => ({ value: new Float32Array(new Color(color).toRgbArray()), type: 'vec3<f32>' as const })
+  return { uColorAura: vec3(aura), uColorNucleo: vec3(nucleo), uColorBorde: vec3(borde ?? aura) }
 }
 
 function resplandor(lado: number, tonos: [number, string][]): Texture {
@@ -56,8 +64,9 @@ export function crearAura(silueta: Texture, capa: 'trasera' | 'delantera', rejil
         uFuerza: { value: capa === 'trasera' ? 1 : 0.25, type: 'f32' },
         uMargen: { value: MARGEN, type: 'f32' },
         uSoloOrilla: { value: capa === 'delantera' ? 1 : 0, type: 'f32' },
-        uColorAura: { value: new Float32Array(new Color(AZUL).toRgbArray()), type: 'vec3<f32>' },
-        uColorNucleo: { value: new Float32Array(new Color(NUCLEO).toRgbArray()), type: 'vec3<f32>' },
+        uAltura: { value: 1, type: 'f32' },
+        uDensidad: { value: 1, type: 'f32' },
+        ...colores(FORMAS_VISUALES[0]),
       },
     },
   })
@@ -82,6 +91,12 @@ export function crearAura(silueta: Texture, capa: 'trasera' | 'delantera', rejil
     deformar(posiciones) {
       geometry.positions = conMargen(rejilla, posiciones)
     },
+    fijarForma(forma) {
+      const valores = shader.resources.aura.uniforms
+      for (const [nombre, { value }] of Object.entries(colores(forma))) valores[nombre] = value
+      valores.uAltura = forma.altura
+      valores.uDensidad = forma.densidad
+    },
     destruir() {
       geometry.destroy()
       shader.destroy()
@@ -89,8 +104,8 @@ export function crearAura(silueta: Texture, capa: 'trasera' | 'delantera', rejil
   }
 }
 
-export function crearParticulas(cantidad: number): Efecto {
-  const textura = resplandor(32, [[0, '#ffffffff'], [0.3, '#9cc8ffcc'], [1, '#2f7bff00']])
+export function crearParticulas({ particulas: cantidad, aura, nucleo }: EfectosDeForma): Efecto {
+  const textura = resplandor(32, [[0, '#ffffffff'], [0.3, `${nucleo}cc`], [1, `${aura}00`]])
   const vista = new ParticleContainer<Particle>({
     texture: textura,
     boundsArea: new Rectangle(0, 0, ANCHO, ALTO),
@@ -130,11 +145,17 @@ export function crearParticulas(cantidad: number): Efecto {
 
 const DURACION_RAYO = 0.12
 
-export function crearRayos(): Efecto {
+export interface Rayos extends Efecto {
+  /** Muchos seguidos, por ejemplo al marcar un día. */
+  fijarTormenta(activa: boolean): void
+}
+
+export function crearRayos({ rayosPorMinuto }: EfectosDeForma): Rayos {
   const vista = new Graphics()
   vista.blendMode = 'add'
   let nacio = -1
   let proximo = 0
+  let tormenta = false
 
   const dibujar = () => {
     const lado = Math.random() < 0.5 ? -1 : 1
@@ -158,11 +179,106 @@ export function crearRayos(): Efecto {
       if (segundos >= proximo) {
         dibujar()
         nacio = segundos
-        proximo = segundos + 0.35 + Math.random() * (1.6 - intensidad)
+        proximo = segundos + (tormenta
+          ? 0.35 + Math.random() * (1.6 - intensidad)
+          : (60 / rayosPorMinuto) * (0.5 + Math.random()))
       }
       const edad = (segundos - nacio) / DURACION_RAYO
       vista.alpha = edad >= 0 && edad < 1 ? 1 - edad * edad : 0
     },
+    fijarTormenta(activa) {
+      if (activa && !tormenta) proximo = 0
+      tormenta = activa
+    },
     destruir: () => {},
+  }
+}
+
+/** Un rectángulo de luz, en píxeles de la ilustración. */
+function crearVelo(gl: typeof COLUMNA, forma: EfectosDeForma, [x, y, ancho, alto]: [number, number, number, number]): Efecto {
+  const shader = Shader.from({
+    gl,
+    resources: { velo: { uTiempo: { value: 0, type: 'f32' }, uIntensidad: { value: 0, type: 'f32' }, ...colores(forma) } },
+  })
+  const esquinas = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1])
+  const geometry = new MeshGeometry({ positions: esquinas, uvs: esquinas.slice(), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) })
+  const vista = new Mesh({ geometry, shader })
+  vista.position.set(x, y)
+  vista.scale.set(ancho, alto)
+  return {
+    vista,
+    actualizar(segundos, intensidad) {
+      shader.resources.velo.uniforms.uTiempo = segundos
+      shader.resources.velo.uniforms.uIntensidad = intensidad
+    },
+    destruir() {
+      geometry.destroy()
+      shader.destroy()
+    },
+  }
+}
+
+const RADIO_HALO = 262
+const VUELTA = Math.PI * 2
+
+function crearHalo({ aura, nucleo, borde, halo }: EfectosDeForma): Efecto {
+  const vista = new Graphics()
+  vista.position.set(ANCHO / 2, 292)
+  vista.blendMode = 'add'
+  const arco = (radio: number, desde: number, hasta: number, grueso: number) => {
+    for (const [width, color, alpha] of [[grueso * 5, borde ?? aura, 0.16], [grueso * 2.2, aura, 0.5], [grueso, nucleo, 1]] as const) {
+      vista.beginPath().moveTo(Math.cos(desde) * radio, Math.sin(desde) * radio)
+        .arc(0, 0, radio, desde, hasta).stroke({ width, color, alpha, cap: 'round' })
+    }
+  }
+  if (halo === 'completo') {
+    arco(RADIO_HALO, 0, VUELTA, 7)
+    arco(RADIO_HALO - 34, 0, VUELTA, 2.5)
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * VUELTA
+      const [largo, grueso] = i % 3 ? [16, 3] : [34, 6]
+      vista.beginPath().moveTo(Math.cos(a) * (RADIO_HALO - 24), Math.sin(a) * (RADIO_HALO - 24))
+        .lineTo(Math.cos(a) * (RADIO_HALO + largo), Math.sin(a) * (RADIO_HALO + largo))
+        .stroke({ width: grueso, color: nucleo, cap: 'round' })
+    }
+  } else {
+    // Tres pedazos desiguales: todavía no se completa.
+    arco(RADIO_HALO, 0.09 * VUELTA, 0.36 * VUELTA, 7)
+    arco(RADIO_HALO + 12, 0.42 * VUELTA, 0.6 * VUELTA, 5)
+    arco(RADIO_HALO - 6, 0.67 * VUELTA, 1.01 * VUELTA, 7)
+  }
+  return {
+    vista,
+    actualizar(segundos, intensidad) {
+      vista.rotation = segundos * 0.06
+      vista.alpha = (0.45 + 0.55 * intensidad) * (0.9 + 0.1 * Math.sin(segundos * 1.8))
+    },
+    destruir: () => {},
+  }
+}
+
+/** Todo lo que rodea al guerrero y cambia con la forma, menos el aura que sigue su contorno. */
+export function crearEfectos(forma: EfectosDeForma) {
+  const particulas = crearParticulas(forma)
+  const rayos = crearRayos(forma)
+  const atras: Efecto[] = []
+  if (forma.columna) atras.push(crearVelo(COLUMNA, forma, [ANCHO * 0.14, ALTO * -0.45, ANCHO * 0.72, ALTO * 1.45]))
+  if (forma.halo !== 'no') atras.push(crearHalo(forma))
+  if (forma.manto) atras.push(crearVelo(MANTO, forma, [ANCHO * 0.1, ALTO * 0.42, ANCHO * 0.8, ALTO * 0.56]))
+  const detras = new Container({ children: atras.map((e) => e.vista) })
+  const delante = new Container({ children: [particulas.vista, rayos.vista] })
+  const todos = [...atras, particulas, rayos]
+  return {
+    detras,
+    delante,
+    particulas,
+    rayos,
+    actualizar(segundos: number, intensidad: number) {
+      for (const efecto of todos) efecto.actualizar(segundos, intensidad)
+    },
+    destruir() {
+      for (const capa of [detras, delante]) capa.destroy({ children: true })
+      for (const efecto of todos) efecto.destruir()
+    },
   }
 }

@@ -39,6 +39,10 @@
     calc(env(safe-area-inset-left) + 20px);
 }
 
+.zona + .zona {
+  margin-top: 6px;
+}
+
 .zona {
   display: grid;
   grid-template-columns: 74px 1fr;

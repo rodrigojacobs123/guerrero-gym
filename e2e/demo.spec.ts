@@ -39,6 +39,13 @@ test('"Ver crecer" lleva las 7 zonas de 0 a 5', async ({ page }) => {
   await expect(page.getByLabel('Nivel')).toHaveValue('5')
 })
 
+test('se pueden ver los efectos de las 6 formas', async ({ page }) => {
+  await abrir(page)
+  await expect(page.getByLabel('Efectos').locator('option')).toHaveCount(6)
+  await page.getByLabel('Efectos').selectOption('Forja')
+  await expect.poll(() => page.evaluate(() => window.guerrero!.formaActual())).toBe(4)
+})
+
 test('muestra los cuadros por segundo', async ({ page }) => {
   await abrir(page)
   await expect(page.getByText(/^\d+ fps$/)).toBeVisible()

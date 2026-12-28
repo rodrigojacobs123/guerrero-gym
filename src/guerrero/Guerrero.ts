@@ -3,14 +3,14 @@ import { Application, Container } from 'pixi.js'
 import type { Vista } from '../datos/arte'
 import type { Zona } from '../reglas/tipos'
 import { cargarArte, Cuerpo, soltarArte, type Arte, type FuenteDeArte } from './Cuerpo'
-import { ALTO, ANCHO, crearFondo, crearParticulas, crearRayos } from './efectos'
+import { ALTO, ANCHO, crearEfectos, crearFondo } from './efectos'
+import { FORMAS_VISUALES, type NumeroDeForma } from './formas'
 import type { Niveles } from './tipos'
 
 export { ArteFaltante, type FuenteDeArte } from './Cuerpo'
 
 const SEGUNDOS_POR_RESPIRO = 4
 const DURACION_PARPADEO = 0.16
-const PARTICULAS = 80
 /** Dar la vuelta completa: la mitad para angostarse y la mitad para volver. */
 const SEGUNDOS_DE_GIRO = 0.5
 
@@ -24,8 +24,8 @@ export class Guerrero {
   private readonly app = new Application()
   private readonly figura = new Container()
   private readonly fondo = crearFondo()
-  private readonly rayos = crearRayos()
-  private readonly particulas = crearParticulas(PARTICULAS)
+  private forma: NumeroDeForma = 1
+  private efectos = crearEfectos(FORMAS_VISUALES[0])
   private readonly niveles: Record<string, number> = {}
   private cuerpo: Cuerpo
   /** Ya abierto, esperando a que el guerrero termine de angostarse. */
@@ -46,7 +46,7 @@ export class Guerrero {
   private destruido = false
 
   private constructor(arte: Arte) {
-    this.cuerpo = new Cuerpo(arte)
+    this.cuerpo = new Cuerpo(arte, FORMAS_VISUALES[0])
   }
 
   static async crear(contenedor: HTMLElement, { fuente, vista }: { fuente: FuenteDeArte; vista: Vista }): Promise<Guerrero> {
@@ -72,7 +72,7 @@ export class Guerrero {
     this.app.canvas.addEventListener('webglcontextrestored', () => this.redibujar())
     contenedor.appendChild(this.app.canvas)
 
-    this.figura.addChild(this.cuerpo.capa, this.particulas.vista, this.rayos.vista)
+    this.figura.addChild(this.efectos.detras, this.cuerpo.capa, this.efectos.delante)
     this.app.stage.addChild(this.fondo.vista, this.figura)
     this.mostrarEfectos()
 
@@ -119,7 +119,7 @@ export class Guerrero {
       parpadeo: this.parpadeo.valor,
       intensidad,
     })
-    for (const efecto of [this.particulas, this.rayos]) efecto.actualizar(this.tiempoEfectos, intensidad)
+    this.efectos.actualizar(this.tiempoEfectos, intensidad)
   }
 
   /** En pausa nadie dibuja solo: cada cambio se muestra al momento. */
@@ -132,8 +132,10 @@ export class Guerrero {
 
   private mostrarEfectos() {
     if (this.destruido) return
-    this.particulas.vista.visible = !this.reducido
-    this.rayos.vista.visible = this.conRayos && !this.reducido
+    const { particulas, rayos } = this.efectos
+    particulas.vista.visible = !this.reducido
+    rayos.vista.visible = !this.reducido && (this.conRayos || FORMAS_VISUALES[this.forma - 1].rayosPorMinuto > 0)
+    rayos.fijarTormenta(this.conRayos)
   }
 
   private programarParpadeo() {
@@ -169,8 +171,8 @@ export class Guerrero {
     await this.llevarGiro(0, mitad)
     this.enEspera = undefined
     const anterior = this.cuerpo
-    this.cuerpo = new Cuerpo(arte)
-    this.figura.addChildAt(this.cuerpo.capa, 0)
+    this.cuerpo = new Cuerpo(arte, FORMAS_VISUALES[this.forma - 1])
+    this.figura.addChildAt(this.cuerpo.capa, this.figura.getChildIndex(anterior.capa))
     anterior.destruir()
     this.aplicarNiveles()
     await this.llevarGiro(1, mitad)
@@ -221,6 +223,23 @@ export class Guerrero {
     this.redibujar()
   }
 
+  /** Cambia la energía que lo rodea. El dibujo del cuerpo se cambia aparte. */
+  fijarForma(forma: NumeroDeForma) {
+    if (this.destruido || forma === this.forma) return
+    this.forma = forma
+    this.efectos.destruir()
+    this.efectos = crearEfectos(FORMAS_VISUALES[forma - 1])
+    this.cuerpo.fijarForma(FORMAS_VISUALES[forma - 1])
+    this.figura.addChildAt(this.efectos.detras, 0)
+    this.figura.addChild(this.efectos.delante)
+    this.mostrarEfectos()
+    this.redibujar()
+  }
+
+  formaActual() {
+    return this.forma
+  }
+
   /** De 0 a 1. */
   fijarAura(intensidad: number) {
     this.intensidad = gsap.utils.clamp(0, 1, Number.isFinite(intensidad) ? intensidad : 0)
@@ -238,7 +257,7 @@ export class Guerrero {
   }
 
   visibles() {
-    return { particulas: this.particulas.vista.visible, rayos: this.rayos.vista.visible }
+    return { particulas: this.efectos.particulas.vista.visible, rayos: this.efectos.rayos.vista.visible }
   }
 
   /** Detiene la animación, por ejemplo cuando la app no está a la vista. */
@@ -270,7 +289,7 @@ export class Guerrero {
     this.observador?.disconnect()
     this.cuerpo.destruir()
     if (this.enEspera) soltarArte(this.enEspera)
-    for (const efecto of [this.particulas, this.rayos]) efecto.destruir()
+    this.efectos.destruir()
     this.app.destroy({ removeView: true }, { children: true })
     this.fondo.destruir()
   }
