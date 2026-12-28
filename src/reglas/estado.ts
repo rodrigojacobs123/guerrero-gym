@@ -1,0 +1,66 @@
+import { seriesDe, type Historial } from '../excel/fusionar.ts'
+import { evaluarSemanas } from './asistencia.ts'
+import { REGLAS, type Reglas } from './config.ts'
+import { fechaMexico } from './fechas.ts'
+import { calcularMusculo } from './musculo.ts'
+import { calcularProgreso, intensidadAura, type Progreso } from './progreso.ts'
+import { agruparSesiones, calcularRecords } from './records.ts'
+import { ZONAS, type Fecha, type Marca, type MusculoZona, type RecordPersonal, type Semana, type TablaZonas, type Zona } from './tipos.ts'
+
+/** Lo único que se guarda. Todo lo demás se calcula. */
+export type Datos = { marcas: Marca[]; historial: Historial; tabla: TablaZonas }
+
+export type Estado = Progreso & {
+  hoy: Fecha
+  semanas: Semana[]
+  diasEstaSemana: number
+  /** De 0 a 1. */
+  aura: number
+  records: RecordPersonal[]
+  /** nivelVisible es el ganado menos la deuda por semanas incumplidas. */
+  zonas: Record<Zona, MusculoZona & { nivelVisible: number }>
+  /** No están en la tabla: hay que preguntar a qué zona van. */
+  ejerciciosSinZona: string[]
+}
+
+export type Cambios = {
+  records: RecordPersonal[]
+  zonas: { zona: Zona; antes: number; ahora: number }[]
+  forma: { antes: number; ahora: number } | null
+}
+
+/** Función pura: con los mismos datos y la misma hora siempre da lo mismo. */
+export function calcularEstado({ marcas, historial, tabla }: Datos, ahora: Date, reglas: Reglas = REGLAS): Estado {
+  const hoy = fechaMexico(ahora, reglas)
+  const semanas = evaluarSemanas(marcas, hoy, reglas)
+  const progreso = calcularProgreso(semanas, reglas)
+  const diasEstaSemana = semanas.at(-1)?.dias ?? 0
+  const sesiones = agruparSesiones(seriesDe(historial), reglas)
+  const musculo = calcularMusculo(sesiones, tabla, reglas)
+  return {
+    ...progreso,
+    hoy,
+    semanas,
+    diasEstaSemana,
+    aura: intensidadAura(diasEstaSemana, progreso.racha, reglas),
+    records: calcularRecords(sesiones, reglas),
+    zonas: Object.fromEntries(ZONAS.map((zona) => [
+      zona, { ...musculo[zona], nivelVisible: Math.max(0, musculo[zona].nivelGanado - progreso.deuda) },
+    ])) as Estado['zonas'],
+    ejerciciosSinZona: [...new Set(sesiones.map((s) => s.ejercicio))].filter((e) => !Object.hasOwn(tabla, e)).sort(),
+  }
+}
+
+const claveDe = (r: RecordPersonal) => JSON.stringify([r.fecha, r.ejercicio, r.tipo, r.ahora])
+
+/** Qué cambió al cargar un Excel: récords nuevos, zonas que se ven distintas y forma. */
+export function compararEstados(antes: Estado, ahora: Estado): Cambios {
+  const conocidos = new Set(antes.records.map(claveDe))
+  return {
+    records: ahora.records.filter((r) => !conocidos.has(claveDe(r))),
+    zonas: ZONAS
+      .map((zona) => ({ zona, antes: antes.zonas[zona].nivelVisible, ahora: ahora.zonas[zona].nivelVisible }))
+      .filter((z) => z.antes !== z.ahora),
+    forma: antes.forma === ahora.forma ? null : { antes: antes.forma, ahora: ahora.forma },
+  }
+}
