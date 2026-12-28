@@ -167,18 +167,56 @@ test('con movimiento reducido solo hay fundidos', async ({ page }) => {
   expect(vistos.dura).toBeGreaterThanOrEqual(6)
 })
 
-test('si el dibujo nuevo está dañado, no deja la app a oscuras', async ({ page }) => {
-  await abrirApp(page, { ahora: MARTES, formas: [1, 2] })
+test('si el dibujo nuevo está dañado, sigue la forma anterior y lo dice', async ({ page }) => {
+  await abrirApp(page, EN_FORMA_2)
+  // La última ruta registrada gana: la de abrirApp taparía a la dañada.
   await page.route(/\/arte-privado\/forma2\/musculoso/, (r) => r.fulfill({ body: 'no es una imagen' }))
-  await page.evaluate(async (g) => {
-    const modulo = '/src/datos/almacen.ts'
-    const { abrirAlmacen } = await import(/* @vite-ignore */ modulo)
-    await (await abrirAlmacen()).cambiar(() => g)
-  }, semanasCumplidas(4))
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Hoy fui al gym' })).toBeVisible()
-  await expect(cinematica(page)).toHaveCount(0, { timeout: 10_000 })
+  await expect(page.getByText('Alcanzaste la forma 2. Su dibujo no se pudo abrir.')).toBeVisible({ timeout: 10_000 })
+  await page.waitForFunction(() => window.guerrero)
+  expect(await formaEnInicio(page)).toBe(1)
+  await expect(page.locator('.escena canvas')).toHaveCount(1)
+  await expect(cinematica(page)).toHaveCount(0)
   expect(await page.evaluate(() => document.querySelector('main')!.inert)).toBe(false)
+})
+
+test('si se vio primero desde Ajustes, ya no se repite al volver a Inicio', async ({ page }) => {
+  const github = await conGitHubFalso(page)
+  await subirArte(github.archivos, 1)
+  await subirArte(github.archivos, 2)
+  await abrirApp(page, { ...EN_FORMA_2, formas: [1] })
+  await page.getByRole('button', { name: 'Ajustes' }).click()
+  await page.getByLabel('Token de GitHub').fill(TOKEN_FALSO)
+  await page.getByRole('button', { name: 'Guardar token' }).click()
+  await expect(page.getByRole('button', { name: 'Ver evolución a Chispa' })).toBeEnabled({ timeout: 15_000 })
+  await page.getByRole('button', { name: 'Ver evolución a Chispa' }).click()
+  await expect(cinematica(page)).toBeVisible()
+  await page.getByRole('button', { name: 'Saltar' }).click()
+  await page.getByRole('button', { name: 'Inicio' }).click()
+  await page.waitForFunction(() => window.guerrero)
+  await page.waitForTimeout(300)
+  await expect(cinematica(page)).toHaveCount(0)
+})
+
+test('sin el dibujo de la forma anterior, la evolución no se puede tocar y dice por qué', async ({ page }) => {
+  await abrirApp(page, { ...EN_FORMA_2, formas: [2] })
+  await page.getByRole('button', { name: 'Ajustes' }).click()
+  await expect(page.getByRole('button', { name: 'Ver evolución a Chispa, falta descargarla' })).toBeDisabled()
+})
+
+test('un dibujo que se sube después aparece al sincronizar, sin reiniciar la app', async ({ page }) => {
+  const github = await conGitHubFalso(page)
+  await subirArte(github.archivos, 1)
+  await abrirApp(page, { ...EN_FORMA_2, formas: [1] })
+  await page.getByRole('button', { name: 'Ajustes' }).click()
+  await page.getByLabel('Token de GitHub').fill(TOKEN_FALSO)
+  await page.getByRole('button', { name: 'Guardar token' }).click()
+  await page.getByRole('button', { name: 'Inicio' }).click()
+  await expect(page.getByText('Su dibujo todavía no está en tu repositorio.')).toBeVisible({ timeout: 15_000 })
+  await subirArte(github.archivos, 2)
+  await page.getByRole('button', { name: 'Ajustes' }).click()
+  await page.getByRole('button', { name: 'Sincronizar' }).click()
+  await expect(page.getByRole('button', { name: 'Ver evolución a Chispa' })).toBeEnabled({ timeout: 15_000 })
 })
 
 test('Evoluciones lista solo las alcanzadas y las repite', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
+import { evolucionesListas } from '../app/cinematica'
 import type { ArteDeFormas } from '../app/usarArte'
 import { usarGuerrero } from '../app/usarGuerrero'
 import { ElegirZona } from '../componentes/ElegirZona'
@@ -19,7 +20,7 @@ export function Ajustes({ arte, alVerEvolucion }: Props) {
     <section className="pantalla ajustes">
       <h1>Ajustes</h1>
       <Repositorio />
-      <Galeria alcanzada={estado.forma} conArte={arte.conArte} alVer={alVerEvolucion} />
+      <Galeria alcanzada={estado.forma} listas={evolucionesListas(estado.forma, arte.conArte)} alVer={alVerEvolucion} />
       {ejercicios.length > 0 && (
         <details className="zonas-ejercicios">
           <summary>{ejercicios.length === 1 ? 'Zona de tu ejercicio' : `Zonas de tus ${ejercicios.length} ejercicios`}</summary>

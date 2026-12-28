@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { cinematicaPendiente, formasPorBajar, formaVisible, textoDeEspera } from './cinematica'
+import { cinematicaPendiente, evolucionesListas, formasPorBajar, formaVisible, textoDeEspera } from './cinematica'
 
 test.each([
   [2, [1], 1],
@@ -39,6 +39,17 @@ describe('lo que se dice mientras falta el arte', () => {
   test('sin internet', () => expect(textoDeEspera(caso)).toBe('Alcanzaste la forma 2. Conéctate a internet para verla.'))
   test('bajando', () => expect(textoDeEspera({ ...caso, descargando: true })).toBe('Alcanzaste la forma 2. Descargando su dibujo…'))
   test('no está en el repositorio', () => expect(textoDeEspera({ ...caso, buscada: true })).toBe('Alcanzaste la forma 2. Su dibujo todavía no está en tu repositorio.'))
+  test('dañado', () => expect(textoDeEspera({ ...caso, buscada: true, danada: true })).toBe('Alcanzaste la forma 2. Su dibujo no se pudo abrir.'))
+  test('dañado sin token', () => expect(textoDeEspera({ ...caso, conToken: false, danada: true })).toBe('Alcanzaste la forma 2. Su dibujo no se pudo abrir.'))
   test('sin token', () => expect(textoDeEspera({ ...caso, conToken: false })).toBe('Alcanzaste la forma 2. Conecta tu repositorio en Ajustes para verla.'))
   test('ya se ve', () => expect(textoDeEspera({ ...caso, visible: 2 })).toBeNull())
+})
+
+test.each([
+  [1, [1, 2], []],
+  [2, [1, 2], [2]],
+  [2, [2], []], // falta la forma de la que se parte
+  [4, [1, 3, 4], [3, 4]],
+])('alcanzada %i con arte de %j puede repetir %j', (alcanzada, conArte, esperadas) => {
+  expect(evolucionesListas(alcanzada, conArte)).toEqual(esperadas)
 })

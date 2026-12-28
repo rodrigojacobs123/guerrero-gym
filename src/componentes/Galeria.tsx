@@ -3,13 +3,13 @@ import { REGLAS } from '../reglas/config'
 
 type Props = {
   alcanzada: number
-  /** Formas cuyo dibujo ya está en el teléfono. */
-  conArte: number[]
+  /** Las que ya se pueden ver. */
+  listas: number[]
   alVer: (forma: number) => void
 }
 
 /** Las evoluciones ya alcanzadas, para volver a verlas. */
-export function Galeria({ alcanzada, conArte, alVer }: Props) {
+export function Galeria({ alcanzada, listas, alVer }: Props) {
   const formas = Array.from({ length: alcanzada - 1 }, (_, i) => i + 2)
   return (
     <>
@@ -22,11 +22,11 @@ export function Galeria({ alcanzada, conArte, alVer }: Props) {
       {formas.length > 0 && (
         <ul className="evoluciones">
           {formas.map((forma) => {
-            const lista = conArte.includes(forma)
+            const lista = listas.includes(forma)
             return (
               <li key={forma}>
                 <button type="button" className="secundario" disabled={!lista} onClick={() => alVer(forma)}
-                  aria-label={`Ver evolución a ${FORMAS[forma - 1]}`}>
+                  aria-label={`Ver evolución a ${FORMAS[forma - 1]}${lista ? '' : ', falta descargarla'}`}>
                   {FORMAS[forma - 1]}
                   <span>{lista ? `Forma ${forma}` : 'Falta descargarla'}</span>
                 </button>

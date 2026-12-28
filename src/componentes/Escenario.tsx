@@ -23,9 +23,13 @@ type Props = {
   activo: boolean
   /** Cada vez que cambia, el aura estalla un momento. */
   destello: number
+  /** El dibujo de esta forma no se pudo abrir. */
+  alFallar: (forma: number) => void
 }
 
-export function Escenario({ fuentes: { frente, espalda }, forma, descargando, niveles, aura, activo, destello }: Props) {
+export function Escenario({ fuentes: { frente, espalda }, forma, descargando, niveles, aura, activo, destello, alFallar }: Props) {
+  const fallar = useRef(() => {})
+  fallar.current = () => alFallar(forma)
   const caja = useRef<HTMLDivElement>(null)
   const [guerrero, setGuerrero] = useState<Guerrero | null>(null)
   const [mensaje, setMensaje] = useState('')
@@ -40,7 +44,12 @@ export function Escenario({ fuentes: { frente, espalda }, forma, descargando, ni
     creacion.then((nuevo) => {
       if (!vigente) return
       setGuerrero(nuevo)
-    }, (e: Error) => vigente && setMensaje(e instanceof ArteFaltante ? SIN_ARTE : e.message))
+    }, (e: Error) => {
+      if (!vigente) return
+      const sinDibujo = e instanceof ArteFaltante
+      setMensaje(sinDibujo ? SIN_ARTE : e.message)
+      if (sinDibujo) fallar.current()
+    })
     return () => {
       vigente = false
       setGuerrero(null)

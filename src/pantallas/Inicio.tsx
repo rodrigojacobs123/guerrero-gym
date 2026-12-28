@@ -42,7 +42,7 @@ export function Inicio({ activa, arte, irA }: Props) {
       </header>
 
       <Escenario fuentes={arte.fuentes} forma={arte.visible as NumeroDeForma} descargando={arte.descargando} niveles={niveles}
-        aura={estado.aura} activo={activa} destello={destello} />
+        aura={estado.aura} activo={activa} destello={destello} alFallar={arte.descartar} />
 
       <div className="mando">
         {arte.espera && <p className="aviso">{arte.espera}</p>}

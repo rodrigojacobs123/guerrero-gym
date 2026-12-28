@@ -37,7 +37,7 @@ function Principal({ app }: { app: AppGuerrero }) {
   const enEscena = Boolean(desde && hacia)
 
   const cerrar = () => {
-    if (repetida) return setRepetida(null)
+    setRepetida(null)
     arte.alVer(forma!)
   }
   const fallar = () => {

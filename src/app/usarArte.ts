@@ -25,6 +25,8 @@ export type ArteDeFormas = {
   vista: number
   pendiente: number | null
   alVer(forma: number): void
+  /** Su dibujo no abre: por ahora se usa el de la forma anterior. */
+  descartar(forma: number): void
   /** No la vuelve a ofrecer hasta que se abra la app otra vez. */
   posponer(): void
   /** Por qué todavía no se ve la forma alcanzada. */
@@ -51,6 +53,7 @@ export function usarArte({ almacen, sincro, estado }: AppGuerrero): ArteDeFormas
   const [pospuesta, setPospuesta] = useState(false)
   const [bajando, setBajando] = useState<number[]>([])
   const [buscadas, setBuscadas] = useState<number[]>([])
+  const [danadas, setDanadas] = useState<number[]>([])
   const revisadas = useRef(new Set<number>())
 
   useEffect(() => {
@@ -99,9 +102,13 @@ export function usarArte({ almacen, sincro, estado }: AppGuerrero): ArteDeFormas
         for (const cara of VISTAS) {
           if (!await actualizarArte(almacen, repo, carpeta(forma), cara)) continue
           const nueva = await arteGuardado(almacen, carpeta(forma), cara)
-          if (nueva) setGuardadas((previas) => ({ ...previas, [forma]: { ...BUSCANDO, ...previas[forma], [cara]: nueva } }))
+          if (!nueva) continue
+          if (cara === 'frente') setDanadas((previas) => previas.filter((f) => f !== forma))
+          setGuardadas((previas) => ({ ...previas, [forma]: { ...BUSCANDO, ...previas[forma], [cara]: nueva } }))
         }
         setBuscadas((previas) => [...previas, forma])
+        // Si aún no se ha subido, se vuelve a buscar en la próxima sincronización.
+        if (!await arteGuardado(almacen, carpeta(forma), 'frente')) revisadas.current.delete(forma)
         setBajando((previas) => previas.filter((f) => f !== forma))
         nuevas.shift()
       }
@@ -119,8 +126,10 @@ export function usarArte({ almacen, sincro, estado }: AppGuerrero): ArteDeFormas
     almacen.guardarCinematicaVista(forma).catch(() => {})
   }, [almacen])
 
+  const descartar = useCallback((forma: number) => setDanadas((previas) => previas.includes(forma) ? previas : [...previas, forma]), [])
+
   return useMemo(() => {
-    const conArte = Object.keys(guardadas).map(Number).filter((forma) => forma <= alcanzada && guardadas[forma].frente)
+    const conArte = Object.keys(guardadas).map(Number).filter((forma) => forma <= alcanzada && guardadas[forma].frente && !danadas.includes(forma))
     const visible = formaVisible(alcanzada, conArte)
     const buscandoEnTelefono = guardadas[alcanzada]?.frente === undefined
     return {
@@ -132,13 +141,15 @@ export function usarArte({ almacen, sincro, estado }: AppGuerrero): ArteDeFormas
       vista: vista ?? 1,
       pendiente: vista === undefined || pospuesta ? null : cinematicaPendiente(alcanzada, visible, vista),
       alVer,
+      descartar,
       posponer: () => setPospuesta(true),
       espera: buscandoEnTelefono ? null : textoDeEspera({
         alcanzada, visible,
         descargando: bajando.includes(alcanzada),
         buscada: buscadas.includes(alcanzada),
         conToken: sincro.fase !== 'sin token',
+        danada: danadas.includes(alcanzada),
       }),
     }
-  }, [guardadas, alcanzada, vista, pospuesta, bajando, buscadas, sincro.fase, alVer])
+  }, [guardadas, alcanzada, vista, pospuesta, bajando, buscadas, danadas, sincro.fase, alVer, descartar])
 }
