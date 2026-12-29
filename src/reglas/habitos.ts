@@ -13,6 +13,13 @@ export function cuentaEl(habito: Habito, fecha: Fecha): boolean {
   return vigencia !== null && (habito.totales[fecha] ?? 0) >= (vigencia.cantidad ?? 1)
 }
 
+/** Para lo que llega de un archivo: una meta mal escrita cambiaría semanas enteras. */
+export const vigenciaValida = ({ desde, dias, cantidad, unidad }: Record<string, unknown>) =>
+  typeof desde === 'string' && /^\d{4}-\d\d-\d\d$/.test(desde)
+  && Number.isInteger(dias) && (dias as number) >= 0 && (dias as number) <= 7
+  && (cantidad === undefined || (typeof cantidad === 'number' && cantidad > 0))
+  && (unidad === undefined || typeof unidad === 'string')
+
 const diasDe = (lunes: Fecha) => Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i))
 
 /** Los hábitos que valían esa semana y cuántos días llevan hasta hoy. */

@@ -140,6 +140,7 @@ test('la comparación nombra lo que se pierde y lo que vuelve', () => {
     marcas: { pierde: ['2027-01-04', '2027-01-05'], agrega: [] },
     entrenamientos: { pierde: ['2027-01-04', '2027-01-05'], agrega: [], cambia: [] },
     zonas: 1,
+    habitos: { pierde: 0, agrega: 0, cambian: 0 },
     forma: { antes: 1, ahora: 1 },
   })
   expect(compararRespaldo(viejo, nuevo, el('2027-01-10')).marcas).toEqual({ pierde: [], agrega: ['2027-01-04', '2027-01-05'] })

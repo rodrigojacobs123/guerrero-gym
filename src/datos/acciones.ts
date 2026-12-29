@@ -1,29 +1,55 @@
 import type { Datos } from '../reglas/estado.ts'
 import { puedeDeshacer, puedeMarcar } from '../reglas/asistencia.ts'
 import { REGLAS } from '../reglas/config.ts'
-import { fechaMexico, instante } from '../reglas/fechas.ts'
-import type { Fecha, Marca, Zona } from '../reglas/tipos.ts'
+import { fechaMexico, instante, lunesDe, sumarDias } from '../reglas/fechas.ts'
+import { ACTIVIDADES, type Actividad, type Fecha, type Habito, type Marca, type Zona } from '../reglas/tipos.ts'
 import type { Guardado, RegistroMarca } from './tipos.ts'
 
 const vigentes = (g: Guardado): Marca[] => Object.values(g.marcas)
   .filter((m) => !m.borrada)
-  .map(({ fecha, creadaEl, origen }) => ({ fecha, creadaEl, origen }))
+  .map(({ fecha, creadaEl, origen, actividades }) => ({ fecha, creadaEl, origen, ...(actividades && { actividades }) }))
   .sort((a, b) => a.fecha.localeCompare(b.fecha))
+
+/** Los descartados antes de empezar no salen. */
+function habitosDe({ habitos, registros }: Guardado): Habito[] {
+  const totales: Record<string, Record<Fecha, number>> = {}
+  for (const [clave, { total }] of Object.entries(registros)) {
+    const corte = clave.lastIndexOf('/')
+    ;(totales[clave.slice(0, corte)] ??= {})[clave.slice(corte + 1)] = total
+  }
+  return Object.entries(habitos)
+    .filter(([, h]) => h.vigencias.length > 0)
+    .map(([id, { nombre, clase, vigencias }]) => ({ id, nombre, clase, vigencias, totales: totales[id] ?? {} }))
+    .sort((a, b) => a.vigencias[0].desde.localeCompare(b.vigencias[0].desde) || a.nombre.localeCompare(b.nombre, 'es'))
+}
 
 /** Lo que pide calcularEstado. */
 export function aDatos(g: Guardado): Datos {
   const tabla = Object.fromEntries(Object.entries(g.zonas).map(([ejercicio, { cambiada: _, ...zona }]) => [ejercicio, zona]))
-  return { marcas: vigentes(g), historial: g.historial, tabla }
+  return { marcas: vigentes(g), historial: g.historial, tabla, habitos: habitosDe(g) }
 }
 
 const conMarca = (g: Guardado, marca: RegistroMarca): Guardado => ({ ...g, marcas: { ...g.marcas, [marca.fecha]: marca } })
 
 /** Devuelve lo mismo que recibió si ese día no se puede marcar. */
-export function marcar(g: Guardado, fecha: Fecha, ahora: Date): Guardado {
+export function marcar(g: Guardado, fecha: Fecha, ahora: Date, actividad: Actividad = 'gym'): Guardado {
   const hoy = fechaMexico(ahora)
   if (!puedeMarcar(fecha, hoy, vigentes(g))) return g
   const cambiada = instante(ahora, g.marcas[fecha]?.cambiada)
-  return conMarca(g, { fecha, creadaEl: hoy, origen: 'boton', cambiada, borrada: false })
+  return conMarca(g, { fecha, creadaEl: hoy, origen: 'boton', actividades: [actividad], cambiada, borrada: false })
+}
+
+/** Durante su semana y la siguiente. Una marca de cuando solo contaba el gym se puede corregir después, una vez. */
+export const puedeCambiarActividades = ({ fecha, actividades }: Marca, hoy: Fecha) =>
+  !actividades || hoy <= sumarDias(lunesDe(fecha), 13)
+
+/** No cambia si el día cuenta: para quitarlo se deshace. */
+export function cambiarActividades(g: Guardado, fecha: Fecha, actividades: Actividad[], ahora: Date): Guardado {
+  const marca = Object.hasOwn(g.marcas, fecha) ? g.marcas[fecha] : undefined
+  const nuevas = ACTIVIDADES.filter((a) => actividades.includes(a))
+  if (!marca || marca.borrada || !nuevas.length || nuevas.join() === marca.actividades?.join()) return g
+  if (!puedeCambiarActividades(marca, fechaMexico(ahora))) return g
+  return conMarca(g, { ...marca, actividades: nuevas, cambiada: instante(ahora, marca.cambiada) })
 }
 
 export function deshacer(g: Guardado, fecha: Fecha, ahora: Date): Guardado {

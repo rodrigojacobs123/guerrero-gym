@@ -27,6 +27,9 @@ interface Esquema extends DBSchema {
   arte: { key: string; value: { sha: string; tipo: string; bytes: ArrayBuffer } }
 }
 
+/** Lo guardado antes de que existieran los hábitos no los trae. */
+const completar = (g: Guardado | undefined): Guardado => (g ? { ...VACIO, ...g } : VACIO)
+
 export async function abrirAlmacen(nombre = 'guerrero'): Promise<Almacen> {
   const conectar = () => openDB<Esquema>(nombre, 1, {
     upgrade(bd) {
@@ -50,11 +53,11 @@ export async function abrirAlmacen(nombre = 'guerrero'): Promise<Almacen> {
   }
 
   return {
-    leer: () => usar(async (bd) => (await bd.get('datos', 'guardado') as Guardado | undefined) ?? VACIO),
+    leer: () => usar(async (bd) => completar(await bd.get('datos', 'guardado') as Guardado | undefined)),
     cambiar: (cambio) => usar(async (bd) => {
       const tx = bd.transaction('datos', 'readwrite')
       try {
-        const antes = (await tx.store.get('guardado') as Guardado | undefined) ?? VACIO
+        const antes = completar(await tx.store.get('guardado') as Guardado | undefined)
         const despues = cambio(antes)
         if (despues !== antes) await tx.store.put(despues, 'guardado')
         await tx.done

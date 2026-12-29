@@ -50,6 +50,8 @@ export function unir(a: Guardado, b: Guardado): Guardado {
     marcas: masRecientes(marcasDe(a), marcasDe(b), orden),
     historial: unirHistoriales(a.historial, b.historial),
     zonas: masRecientes(a.zonas, b.zonas, (z) => z.cambiada),
+    habitos: masRecientes(a.habitos, b.habitos, (h) => h.cambiada),
+    registros: masRecientes(a.registros, b.registros, (r) => r.cambiada),
     cargaInicial: primera,
     ...(a.restaurado && { restaurado: a.restaurado }),
   }

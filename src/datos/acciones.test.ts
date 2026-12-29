@@ -9,7 +9,7 @@ const masTarde = new Date('2027-01-04T19:00:00Z')
 
 test('marcar, deshacer y volver a marcar deja una sola marca vigente', () => {
   const g = marcar(deshacer(marcar(VACIO, '2027-01-04', lunes), '2027-01-04', lunes), '2027-01-04', masTarde)
-  expect(aDatos(g).marcas).toEqual([{ fecha: '2027-01-04', creadaEl: '2027-01-04', origen: 'boton' }])
+  expect(aDatos(g).marcas).toEqual([{ fecha: '2027-01-04', creadaEl: '2027-01-04', origen: 'boton', actividades: ['gym'] }])
 })
 
 test('deshacer se recuerda, para que otro equipo no regrese el día', () => {
@@ -47,7 +47,7 @@ test('los días previos se confirman una vez y solo se corrigen ese mismo día',
 
 test('los días previos no pisan el botón ni aceptan fechas fuera de rango', () => {
   const g = confirmarDiasPrevios(marcar(VACIO, '2027-01-04', lunes), ['2026-12-27', '2027-01-04', '2027-01-05'], masTarde)
-  expect(aDatos(g).marcas).toEqual([{ fecha: '2027-01-04', creadaEl: '2027-01-04', origen: 'boton' }])
+  expect(aDatos(g).marcas).toEqual([{ fecha: '2027-01-04', creadaEl: '2027-01-04', origen: 'boton', actividades: ['gym'] }])
 })
 
 test('asignar zona guarda la elección y respeta las que solo dan récords', () => {

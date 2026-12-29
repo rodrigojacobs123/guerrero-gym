@@ -1,5 +1,6 @@
 import { calcularEstado } from '../reglas/estado.ts'
 import { fechaMexico, instante } from '../reglas/fechas.ts'
+import { cuentaEl } from '../reglas/habitos.ts'
 import type { Fecha } from '../reglas/tipos.ts'
 import { aDatos } from './acciones.ts'
 import { juntar, repartir } from './archivos.ts'
@@ -47,6 +48,8 @@ export type Comparacion = {
   entrenamientos: { pierde: Fecha[]; agrega: Fecha[]; cambia: Fecha[] }
   /** Cuántos ejercicios cambian de zona. */
   zonas: number
+  /** Días logrados que se pierden o vuelven, y cuántos hábitos quedarían distintos. */
+  habitos: { pierde: number; agrega: number; cambian: number }
   forma: { antes: number; ahora: number }
 }
 
@@ -56,6 +59,10 @@ export function compararRespaldo(actual: Guardado, respaldo: Guardado, ahora: Da
   const faltan = (de: Fecha[], en: Fecha[]) => de.filter((f) => !en.includes(f)).sort()
   const [marcasAntes, marcasDespues] = [antes, despues].map(({ marcas }) => marcas.map((m) => m.fecha))
   const [diasAntes, diasDespues] = [antes, despues].map(({ historial }) => historial.dias)
+  const [logradosAntes, logradosDespues] = [antes, despues].map(({ habitos = [] }) =>
+    habitos.flatMap((h) => Object.keys(h.totales).filter((f) => cuentaEl(h, f)).map((f) => `${h.id}/${f}`)))
+  const [habitosAntes, habitosDespues] = [antes, despues].map(({ habitos = [] }) =>
+    new Map(habitos.map(({ id, nombre, clase, vigencias }) => [id, comoTexto({ nombre, clase, vigencias })])))
   const ejercicios = new Set([...Object.keys(antes.tabla), ...Object.keys(despues.tabla)])
   return {
     marcas: { pierde: faltan(marcasAntes, marcasDespues), agrega: faltan(marcasDespues, marcasAntes) },
@@ -65,6 +72,11 @@ export function compararRespaldo(actual: Guardado, respaldo: Guardado, ahora: Da
       cambia: Object.keys(diasAntes).filter((f) => diasDespues[f] && comoTexto(diasAntes[f].series) !== comoTexto(diasDespues[f].series)).sort(),
     },
     zonas: [...ejercicios].filter((e) => comoTexto(antes.tabla[e]) !== comoTexto(despues.tabla[e])).length,
+    habitos: {
+      pierde: faltan(logradosAntes, logradosDespues).length,
+      agrega: faltan(logradosDespues, logradosAntes).length,
+      cambian: [...new Set([...habitosAntes.keys(), ...habitosDespues.keys()])].filter((id) => habitosAntes.get(id) !== habitosDespues.get(id)).length,
+    },
     forma: { antes: calcularEstado(antes, ahora).forma, ahora: calcularEstado(despues, ahora).forma },
   }
 }
