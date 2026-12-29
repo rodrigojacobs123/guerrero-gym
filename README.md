@@ -24,6 +24,7 @@ Abre `http://localhost:5173`. Sin la carpeta `privado/`, la app funciona igual, 
 | `npm run e2e:publicada` | Compila y prueba la app sin señal |
 | `npm run resumen -- archivo.xlsx` | Aplica las reglas a un export de MacroFactor desde la terminal |
 | `npm run publicar` | Prueba, revisa la privacidad, pide confirmar y publica |
+| `npm run avisos:llaves` | Una sola vez: crea la llave de los recordatorios y la guarda como secreto en el repo privado |
 
 ## Dónde está cada cosa
 
