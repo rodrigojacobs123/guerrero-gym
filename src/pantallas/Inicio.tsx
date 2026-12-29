@@ -12,7 +12,13 @@ import { puedeDeshacer, puedeMarcar } from '../reglas/asistencia'
 import { lunesDe, sumarDias } from '../reglas/fechas'
 import './Inicio.css'
 
-type Props = { activa: boolean; arte: ArteDeFormas; recordatoriosCaidos: boolean; irA: (pantalla: 'subir' | 'ajustes') => void }
+type Props = {
+  activa: boolean
+  arte: ArteDeFormas
+  recordatoriosCaidos?: boolean
+  /** Sin él es la simulación: no hay adónde ir ni días que marcar. */
+  irA?: (pantalla: 'subir' | 'ajustes') => void
+}
 
 export function Inicio({ activa, arte, recordatoriosCaidos, irA }: Props) {
   const app = usarGuerrero()
@@ -35,10 +41,12 @@ export function Inicio({ activa, arte, recordatoriosCaidos, irA }: Props) {
       <header>
         <h1>{FORMAS[forma - 1]}</h1>
         <p>Forma {forma} de {FORMAS.length}</p>
-        <button type="button" onClick={() => irA('ajustes')} aria-label={conProblema ? 'Ajustes, hay un problema al sincronizar' : 'Ajustes'}
-          data-problema={conProblema || undefined}>
-          <Icono nombre="ajustes" />
-        </button>
+        {irA && (
+          <button type="button" onClick={() => irA('ajustes')} aria-label={conProblema ? 'Ajustes, hay un problema al sincronizar' : 'Ajustes'}
+            data-problema={conProblema || undefined}>
+            <Icono nombre="ajustes" />
+          </button>
+        )}
       </header>
 
       <Escenario fuentes={arte.fuentes} forma={arte.visible as NumeroDeForma} descargando={arte.descargando} niveles={niveles}
@@ -46,7 +54,7 @@ export function Inicio({ activa, arte, recordatoriosCaidos, irA }: Props) {
 
       <div className="mando">
         {arte.espera && <p className="aviso">{arte.espera}</p>}
-        {avisos.map(({ texto, ir }) => ir
+        {avisos.map(({ texto, ir }) => ir && irA
           ? <button key={texto} type="button" className="aviso" onClick={() => irA(ir)}>{texto}</button>
           : <p key={texto} className="aviso">{texto}</p>)}
 
@@ -57,7 +65,7 @@ export function Inicio({ activa, arte, recordatoriosCaidos, irA }: Props) {
           <p>{siguienteUmbral === null ? plural(puntos, 'punto', 'puntos') : `${puntos} de ${siguienteUmbral} puntos para ${FORMAS[forma]}`}</p>
         </div>
 
-        {marcados.has(hoy) ? (
+        {irA && (marcados.has(hoy) ? (
           <div className="hecho">
             <p role="status">Hecho</p>
             <button type="button" onClick={() => deshacer(hoy)}>Deshacer</button>
@@ -66,16 +74,16 @@ export function Inicio({ activa, arte, recordatoriosCaidos, irA }: Props) {
           <button type="button" className="hoy" onClick={() => cargar(marcarHoy())} disabled={!puedeMarcar(hoy, hoy, marcas)}>
             Hoy fui al gym
           </button>
-        )}
+        ))}
 
-        <div className="ayer">
+        {irA && <div className="ayer">
           {puedeMarcar(ayer, hoy, marcas) && (
             <button type="button" onClick={() => cargar(marcar(ayer))}>Marcar ayer, {diaSemana(ayer)}</button>
           )}
           {puedeDeshacer(ayer, hoy, marcas) && (
             <button type="button" onClick={() => deshacer(ayer)}>Quitar ayer, {diaSemana(ayer)}</button>
           )}
-        </div>
+        </div>}
       </div>
     </section>
   )

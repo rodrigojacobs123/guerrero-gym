@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { evolucionesListas } from '../app/cinematica'
+import { FORMAS } from '../app/textos'
 import type { ArteDeFormas } from '../app/usarArte'
 import type { Recordatorios as Avisos } from '../app/usarAvisos'
 import { usarGuerrero } from '../app/usarGuerrero'
@@ -14,9 +15,9 @@ import './Ajustes.css'
 // GitHub llena el formulario con estos datos; el repositorio lo elige la persona.
 const CREAR_TOKEN = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({ name: 'guerrero-gym', expires_in: '366', contents: 'write' })}`
 
-type Props = { arte: ArteDeFormas; alVerEvolucion: (forma: number) => void; avisos: Avisos; alInstalar: () => void }
+type Props = { arte: ArteDeFormas; alVerEvolucion: (forma: number) => void; avisos: Avisos; alInstalar: () => void; alSimular: () => void }
 
-export function Ajustes({ arte, alVerEvolucion, avisos, alInstalar }: Props) {
+export function Ajustes({ arte, alVerEvolucion, avisos, alInstalar, alSimular }: Props) {
   const { guardado, estado, aplicar } = usarGuerrero()
   const ejercicios = [...new Set([...Object.keys(guardado.zonas), ...estado.ejerciciosSinZona])].sort((a, b) => a.localeCompare(b))
   return (
@@ -26,6 +27,9 @@ export function Ajustes({ arte, alVerEvolucion, avisos, alInstalar }: Props) {
       <Recordatorios avisos={avisos} alInstalar={alInstalar} />
       <Respaldo />
       <Galeria alcanzada={estado.forma} listas={evolucionesListas(estado.forma, arte.conArte)} alVer={alVerEvolucion} />
+      <h2>Simulación</h2>
+      <p className="tenue">Adelanta semanas y mira las {FORMAS.length} formas con datos inventados. Los tuyos no cambian.</p>
+      <button type="button" className="secundario" onClick={alSimular}>Abrir simulación</button>
       {ejercicios.length > 0 && (
         <details className="zonas-ejercicios">
           <summary>{ejercicios.length === 1 ? 'Zona de tu ejercicio' : `Zonas de tus ${ejercicios.length} ejercicios`}</summary>

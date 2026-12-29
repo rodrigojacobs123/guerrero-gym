@@ -67,6 +67,11 @@
   text-align: left;
 }
 
+/* En la simulación, después de las cifras no hay botones. */
+.mando > .cifras:last-child {
+  padding-bottom: 14px;
+}
+
 button.aviso {
   min-height: 48px;
 }

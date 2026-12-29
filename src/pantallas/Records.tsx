@@ -12,7 +12,7 @@ import './Records.css'
 
 const NIVELES = REGLAS.mejorasPorNivel.length
 
-export function Records({ irASubir }: { irASubir: () => void }) {
+export function Records({ irASubir }: { irASubir?: () => void }) {
   const { estado, guardado } = usarGuerrero()
   const [abierta, setAbierta] = useState<Zona | null>(null)
   const sesiones = useMemo(() => agruparSesiones(seriesDe(guardado.historial)), [guardado.historial])
@@ -20,8 +20,8 @@ export function Records({ irASubir }: { irASubir: () => void }) {
   if (!sesiones.length) return (
     <section className="pantalla records">
       <h1>Récords</h1>
-      <p>Aquí verás cómo avanza cada ejercicio y cada zona. Sube tu Excel de MacroFactor para empezar.</p>
-      <button type="button" className="principal" onClick={irASubir}>Subir mi primer Excel</button>
+      <p>Aquí verás cómo avanza cada ejercicio y cada zona. {irASubir ? 'Sube tu Excel de MacroFactor para empezar.' : 'Adelanta una semana para empezar.'}</p>
+      {irASubir && <button type="button" className="principal" onClick={irASubir}>Subir mi primer Excel</button>}
     </section>
   )
 
@@ -29,7 +29,7 @@ export function Records({ irASubir }: { irASubir: () => void }) {
     <section className="pantalla records">
       <h1>Récords</h1>
       <h2>Tus zonas</h2>
-      <p className="tenue">En tu guerrero ya se ven hombros y espalda. Las demás zonas llegan en la fase 3.</p>
+      <p className="tenue">Así crece tu guerrero. Toca una zona para ver su avance.</p>
       <ul className="zonas">
         {ZONAS.map((zona) => (
           <FilaZona key={zona} zona={zona} musculo={estado.zonas[zona]} abierta={abierta === zona}

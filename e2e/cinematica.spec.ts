@@ -1,11 +1,9 @@
-import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { ARCHIVOS, type Vista } from '../src/datos/arte.ts'
 import { TOKEN_FALSO } from '../src/datos/github-falso.ts'
 import { marcar } from '../src/datos/acciones.ts'
 import { abrirApp, enMexico } from './app'
 import { semanasCumplidas } from './datos'
-import { conGitHubFalso } from './github'
+import { conGitHubFalso, subirArte } from './github'
 
 const MARTES = enMexico('2027-01-26')
 const EN_FORMA_2 = { ahora: MARTES, datos: semanasCumplidas(4), formas: [1, 2] }
@@ -20,14 +18,6 @@ const guardarToken = (page: Page) => page.evaluate(async (token) => {
   const { abrirAlmacen } = await import(/* @vite-ignore */ modulo)
   await (await abrirAlmacen()).guardarToken(token)
 }, TOKEN_FALSO)
-
-async function subirArte(archivos: Map<string, unknown>, forma: number) {
-  for (const vista of ['frente', 'espalda'] as Vista[]) {
-    const carpeta = vista === 'espalda' ? 'espalda/' : ''
-    for (const archivo of ARCHIVOS[vista])
-      archivos.set(`arte/forma${forma}/${carpeta}${archivo}`, new Uint8Array(await readFile(`privado/arte/prueba/${carpeta}final/${archivo}`)))
-  }
-}
 
 test('al alcanzar la forma 2 aparece una sola vez y deja al guerrero en su forma nueva', async ({ page }) => {
   const errores = await abrirApp(page, EN_FORMA_2)

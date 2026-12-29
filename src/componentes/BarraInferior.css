@@ -24,3 +24,7 @@
   color: var(--oro);
   font-weight: 700;
 }
+
+.barra button:disabled {
+  opacity: 0.35;
+}

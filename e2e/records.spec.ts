@@ -12,7 +12,7 @@ test('muestra las 7 zonas con nivel, mejora y ejercicios con base', async ({ pag
   for (const zona of ['Pecho', 'Espalda', 'Hombros', 'Bíceps', 'Tríceps', 'Antebrazo', 'Trapecio'])
     await expect(page.getByRole('button', { name: new RegExp(`^${zona}, nivel \\d de 5`) })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Pecho/ })).toContainText('12.5 %')
-  await expect(page.getByText('En tu guerrero ya se ven hombros y espalda. Las demás zonas llegan en la fase 3.')).toBeVisible()
+  await expect(page.getByText('Así crece tu guerrero. Toca una zona para ver su avance.')).toBeVisible()
   await page.getByRole('button', { name: /^Pecho/ }).click()
   await expect(page.getByText('1 de 2 ejercicios ya tienen base')).toBeVisible()
   await expect(page.getByText('Las semanas incumplidas le restan 1')).toBeVisible()
