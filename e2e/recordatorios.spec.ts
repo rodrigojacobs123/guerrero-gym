@@ -135,7 +135,7 @@ test('el aviso del domingo abre Subir y no vuelve a hacerlo al recargar', async 
   await abrirApp(page)
   await page.goto('/?ir=subir')
   await expect(page.getByRole('heading', { level: 1, name: 'Subir Excel' })).toBeVisible()
-  expect(new URL(page.url()).search).toBe('')
+  await expect.poll(() => new URL(page.url()).search).toBe('')
   await page.getByRole('button', { name: 'Inicio' }).click()
   await expect(page.getByRole('button', { name: 'Hoy hice ejercicio' })).toBeVisible()
 })

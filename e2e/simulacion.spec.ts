@@ -43,7 +43,7 @@ test('recorre las 6 formas y al salir los datos y el repositorio siguen idéntic
   await boton(page, 'Abrir simulación').click()
   for (const nombre of ['Chispa', 'Corriente', 'Forja', 'Tormenta', 'Soberano']) await siguiente(page, nombre)
   await expect(boton(page, 'Siguiente forma')).toBeDisabled()
-  expect(await page.evaluate(() => window.guerrero!.formaActual())).toBe(6)
+  await expect.poll(() => page.evaluate(() => window.guerrero!.formaActual())).toBe(6)
   await page.clock.runFor(5000)
 
   await boton(page, 'Salir').click()
