@@ -6,7 +6,7 @@ import { conectarRepo, sincronizar } from '../datos/sincronizar'
 import type { Guardado } from '../datos/tipos'
 import { calcularEstado, type Estado } from '../reglas/estado'
 import { fechaMexico } from '../reglas/fechas'
-import type { Fecha, Zona } from '../reglas/tipos'
+import type { Actividad, Fecha, Zona } from '../reglas/tipos'
 
 const ESPERA_PARA_SUBIR = 2000
 const REVISAR_LA_HORA = 5000
@@ -27,9 +27,10 @@ export type AppGuerrero = {
   estado: Estado
   hoy: Fecha
   /** Las acciones dicen si quedó guardado. Si no, `fallo` lleva el mensaje. */
-  marcar(fecha: Fecha): Promise<boolean>
+  marcar(fecha: Fecha, actividad: Actividad): Promise<boolean>
   /** Marca el día que sea al tocar, aunque la pantalla se haya quedado abierta desde ayer. */
-  marcarHoy(): Promise<boolean>
+  marcarHoy(actividad: Actividad): Promise<boolean>
+  cambiarActividades(fecha: Fecha, actividades: Actividad[]): Promise<boolean>
   deshacer(fecha: Fecha): Promise<boolean>
   aplicar(cambio: (g: Guardado) => Guardado): Promise<boolean>
   fallo: string
@@ -165,11 +166,12 @@ export function iniciarGuerrero(): { app: AppGuerrero | null; error: string } {
 
   const app = useMemo(() => almacen && guardado && estado && {
     almacen, guardado, estado, hoy, aplicar, fallo,
-    marcar: (fecha: Fecha) => aplicar((g) => acciones.marcar(g, fecha, new Date())),
-    marcarHoy: () => {
+    marcar: (fecha: Fecha, actividad: Actividad) => aplicar((g) => acciones.marcar(g, fecha, new Date(), actividad)),
+    cambiarActividades: (fecha: Fecha, actividades: Actividad[]) => aplicar((g) => acciones.cambiarActividades(g, fecha, actividades, new Date())),
+    marcarHoy: (actividad: Actividad) => {
       const ahora = new Date()
       setHoy(fechaMexico(ahora))
-      return aplicar((g) => acciones.marcar(g, fechaMexico(ahora), ahora))
+      return aplicar((g) => acciones.marcar(g, fechaMexico(ahora), ahora, actividad))
     },
     deshacer: (fecha: Fecha) => aplicar((g) => acciones.deshacer(g, fecha, new Date())),
     sincro: { ...fase, ahora: sincronizarAhora, conectar, desconectar },

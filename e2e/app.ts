@@ -9,6 +9,12 @@ export const enMexico = (fecha: string, hora = '18:00:00') => new Date(`${fecha}
 export const conDias = (...fechas: string[]): Guardado =>
   fechas.reduce((g, fecha) => marcar(g, fecha, enMexico(fecha)), VACIO)
 
+/** Marca el día de hoy, o el de ayer si se pasa su botón. */
+export async function hacerEjercicio(page: Page, actividad = 'Gym', boton: string | RegExp = 'Hoy hice ejercicio') {
+  await page.getByRole('button', { name: boton }).click()
+  await page.getByRole('button', { name: actividad, exact: true }).click()
+}
+
 type Opciones = { ahora?: Date; datos?: Guardado; arte?: boolean; espalda?: boolean; arteReal?: boolean; formas?: number[] }
 
 /**

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { diaCorto, fechaLarga, FORMAS, plural } from '../app/textos'
+import { diaCorto, enLista, fechaLarga, FORMAS, plural } from '../app/textos'
 import { usarGuerrero } from '../app/usarGuerrero'
 import { compararRespaldo, crearRespaldo, leerRespaldo, restaurar, type Comparacion } from '../datos/respaldo'
 import type { Guardado, Instante } from '../datos/tipos'
@@ -7,7 +7,6 @@ import { fechaMexico } from '../reglas/fechas'
 import type { Fecha } from '../reglas/tipos'
 
 const CUANTOS = 12
-const enLista = new Intl.ListFormat('es-MX', { type: 'conjunction' })
 /** 4 ene, 5 ene y 6 ene */
 const nombrar = (fechas: Fecha[]) => {
   const ultimas = fechas.slice(-CUANTOS).map(diaCorto)

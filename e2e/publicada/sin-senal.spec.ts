@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
 import { ARCHIVOS } from '../../src/datos/arte.ts'
 import { TOKEN_FALSO } from '../../src/datos/github-falso.ts'
-import { enMexico, simularToques } from '../app.ts'
+import { enMexico, simularToques, hacerEjercicio } from '../app.ts'
 import { test } from './servidor.ts'
 
 const abrir = async (page: Page, url: string) => {
@@ -26,7 +26,7 @@ test('sin señal abre, marca, lee un archivo y cambia de pantalla; al volver la 
   await context.setOffline(true)
   await page.reload()
   await expect(page.getByRole('img', { name: 'Tu guerrero' })).toBeVisible()
-  await page.getByRole('button', { name: 'Hoy fui al gym' }).click()
+  await hacerEjercicio(page)
   await expect(page.getByText('1/5')).toBeVisible()
   for (const [boton, titulo] of [['Calendario', 'Enero de 2027'], ['Récords', 'Récords'], ['Subir', 'Subir Excel']]) {
     await page.getByRole('button', { name: boton, exact: true }).click()

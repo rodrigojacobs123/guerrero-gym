@@ -137,7 +137,7 @@ test('el aviso del domingo abre Subir y no vuelve a hacerlo al recargar', async 
   await expect(page.getByRole('heading', { level: 1, name: 'Subir Excel' })).toBeVisible()
   expect(new URL(page.url()).search).toBe('')
   await page.getByRole('button', { name: 'Inicio' }).click()
-  await expect(page.getByRole('button', { name: 'Hoy fui al gym' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hoy hice ejercicio' })).toBeVisible()
 })
 
 test.describe('en Safari de iPhone', () => {

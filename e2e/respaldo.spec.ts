@@ -77,7 +77,7 @@ test('restaurar reemplaza el teléfono y el repositorio, y al volver a abrir sig
   await expect.poll(() => github.archivos.has('datos/exports.json')).toBe(true)
   await page.reload()
   await expect(page.getByText('1/5')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Hoy fui al gym' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Hoy hice ejercicio' })).toBeEnabled()
 })
 
 test('un archivo ajeno o cortado se explica y no cambia nada', async ({ page }) => {

@@ -36,6 +36,6 @@ test('si llega arte nuevo con la app abierta, cambia al guerrero sin perder la p
   await expect.poll(() => page.evaluate(() => window.guerrero !== (window as unknown as { anterior: unknown }).anterior)).toBe(true)
   await page.getByRole('button', { name: 'Inicio' }).click()
   await expect(page.getByRole('img', { name: 'Tu guerrero' })).toHaveCount(1)
-  await expect(page.getByRole('button', { name: 'Hoy fui al gym' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hoy hice ejercicio' })).toBeVisible()
   expect(errores).toEqual([])
 })

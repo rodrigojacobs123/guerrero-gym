@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { TOKEN_FALSO } from '../src/datos/github-falso.ts'
 import { marcar } from '../src/datos/acciones.ts'
-import { abrirApp, enMexico } from './app'
+import { abrirApp, enMexico, hacerEjercicio } from './app'
 import { semanasCumplidas } from './datos'
 import { conGitHubFalso, subirArte } from './github'
 
@@ -28,7 +28,7 @@ test('al alcanzar la forma 2 aparece una sola vez y deja al guerrero en su forma
   expect(duracion).toBeLessThanOrEqual(10)
   await expect(cinematica(page)).toHaveCount(0, { timeout: 25_000 })
   expect(await formaEnInicio(page)).toBe(2)
-  await expect(page.getByRole('button', { name: 'Hoy fui al gym' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hoy hice ejercicio' })).toBeVisible()
   await page.reload()
   await page.waitForFunction(() => window.guerrero)
   await expect(cinematica(page)).toHaveCount(0)
@@ -214,12 +214,12 @@ test('una forma ganada por error no gasta su cinemática', async ({ page }) => {
   const lunes = enMexico('2027-01-25')
   const datos = ['2027-01-18', '2027-01-19', '2027-01-20', '2027-01-21'].reduce((g, f) => marcar(g, f, enMexico(f)), semanasCumplidas(3))
   await abrirApp(page, { ahora: lunes, datos, formas: [1, 2] })
-  await page.getByRole('button', { name: /^Marcar ayer/ }).click()
+  await hacerEjercicio(page, 'Gym', /^Marcar ayer/)
   await page.getByRole('button', { name: 'Saltar' }).click()
   await expect(cinematica(page)).toHaveCount(0)
   await page.getByRole('button', { name: /^Quitar ayer/ }).click()
   await expect(page.getByText('Forma 1 de 6')).toBeVisible()
-  await page.getByRole('button', { name: /^Marcar ayer/ }).click()
+  await hacerEjercicio(page, 'Gym', /^Marcar ayer/)
   await expect(cinematica(page)).toBeVisible()
 })
 

@@ -1,12 +1,16 @@
-import type { Fecha, RecordPersonal, Zona } from '../reglas/tipos'
+import type { Actividad, Fecha, RecordPersonal, Zona } from '../reglas/tipos'
 
-/** Nombres provisionales: cada uno se aprueba con su forma en la fase 3. */
 export const FORMAS = ['Despertar', 'Chispa', 'Corriente', 'Forja', 'Tormenta', 'Soberano']
 
 export const NOMBRE_ZONA: Record<Zona, string> = {
   pecho: 'Pecho', espalda: 'Espalda', hombros: 'Hombros', biceps: 'Bíceps',
   triceps: 'Tríceps', antebrazo: 'Antebrazo', trapecio: 'Trapecio',
 }
+
+export const NOMBRE_ACTIVIDAD: Record<Actividad, string> = { gym: 'Gym', cardio: 'Cardio', deporte: 'Otro deporte' }
+export const enLista = new Intl.ListFormat('es-MX', { type: 'conjunction' })
+/** gym y cardio */
+export const nombrarActividades = (actividades: Actividad[]) => enLista.format(actividades.map((a) => NOMBRE_ACTIVIDAD[a].toLowerCase()))
 
 const con = (opciones: Intl.DateTimeFormatOptions) => {
   const formato = new Intl.DateTimeFormat('es-MX', { ...opciones, timeZone: 'UTC' })

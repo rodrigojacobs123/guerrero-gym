@@ -50,7 +50,7 @@ test('recorre las 6 formas y al salir los datos y el repositorio siguen idéntic
   await expect(letrero(page)).toHaveCount(0)
   await expect(page.getByRole('heading', { level: 1, name: 'Despertar' })).toBeVisible()
   await expect(page.getByText('2/5')).toBeVisible()
-  await expect(boton(page, 'Hoy fui al gym')).toBeEnabled()
+  await expect(boton(page, 'Hoy hice ejercicio')).toBeEnabled()
   await page.clock.runFor(5000)
   expect(await enTelefono(page)).toBe(antes)
   expect(escrituras()).toBe(escritas)
@@ -83,7 +83,7 @@ test('el letrero sigue en cada pantalla; Subir, Ajustes y el botón de hoy no es
     await expect(letrero(page)).toBeVisible()
     await expect(boton(page, 'Subir')).toBeDisabled()
     await expect(boton(page, 'Ajustes')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: /Hoy fui al gym|Marcar ayer|Excel/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Hoy hice ejercicio|Marcar ayer|Excel/ })).toHaveCount(0)
   }
 })
 

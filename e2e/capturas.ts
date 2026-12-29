@@ -1,6 +1,6 @@
 // Capturas para revisar a ojo: node e2e/capturas.ts [real]. Con "real" usa el arte privado. Quedan en capturas/, fuera de git.
 import { webkit } from '@playwright/test'
-import { abrirApp, conDias, enMexico } from './app.ts'
+import { abrirApp, conDias, enMexico, hacerEjercicio } from './app.ts'
 
 const real = process.argv.includes('real')
 const navegador = await webkit.launch()
@@ -17,7 +17,7 @@ await Promise.all(vistas.map(async ({ nombre, tamano: [width, height], ahora, da
   if (nombre === 'calendario') await page.getByRole('button', { name: 'Calendario' }).click()
   await page.screenshot({ path: `capturas/fase2-${nombre}.png` })
   if (nombre === 'inicio') {
-    await page.getByRole('button', { name: 'Hoy fui al gym' }).click()
+    await hacerEjercicio(page)
     await page.waitForTimeout(550)
     await page.screenshot({ path: 'capturas/fase2-inicio-marcado.png' })
   }

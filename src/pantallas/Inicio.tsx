@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react'
 import { calcularAvisos } from '../app/avisos'
-import { diaSemana, FORMAS, plural } from '../app/textos'
+import { FORMAS, plural } from '../app/textos'
 import type { ArteDeFormas } from '../app/usarArte'
 import { nivelesVisibles, usarGuerrero } from '../app/usarGuerrero'
 import { Escenario } from '../componentes/Escenario'
 import { Icono } from '../componentes/Iconos'
+import { MarcarEjercicio } from '../componentes/MarcarEjercicio'
 import { Semana } from '../componentes/Semana'
 import { aDatos } from '../datos/acciones'
 import type { NumeroDeForma } from '../guerrero/formas'
-import { puedeDeshacer, puedeMarcar } from '../reglas/asistencia'
-import { lunesDe, sumarDias } from '../reglas/fechas'
+import { lunesDe } from '../reglas/fechas'
 import './Inicio.css'
 
 type Props = {
@@ -22,13 +22,12 @@ type Props = {
 
 export function Inicio({ activa, arte, recordatoriosCaidos, irA }: Props) {
   const app = usarGuerrero()
-  const { estado, guardado, hoy, marcar, marcarHoy, deshacer, sincro } = app
+  const { estado, guardado, hoy, sincro } = app
   const [destello, setDestello] = useState(0)
   const marcas = useMemo(() => aDatos(guardado).marcas, [guardado])
   const marcados = useMemo(() => new Set(marcas.map((m) => m.fecha)), [marcas])
   const avisos = useMemo(() => calcularAvisos(estado, guardado, recordatoriosCaidos), [estado, guardado, recordatoriosCaidos])
   const niveles = useMemo(() => nivelesVisibles(estado), [estado])
-  const ayer = sumarDias(hoy, -1)
   const { forma, puntos, siguienteUmbral, racha } = estado
   const conProblema = ['token', 'permiso', 'github'].includes(sincro.fase)
 
@@ -65,25 +64,7 @@ export function Inicio({ activa, arte, recordatoriosCaidos, irA }: Props) {
           <p>{siguienteUmbral === null ? plural(puntos, 'punto', 'puntos') : `${puntos} de ${siguienteUmbral} puntos para ${FORMAS[forma]}`}</p>
         </div>
 
-        {irA && (marcados.has(hoy) ? (
-          <div className="hecho">
-            <p role="status">Hecho</p>
-            <button type="button" onClick={() => deshacer(hoy)}>Deshacer</button>
-          </div>
-        ) : (
-          <button type="button" className="hoy" onClick={() => cargar(marcarHoy())} disabled={!puedeMarcar(hoy, hoy, marcas)}>
-            Hoy fui al gym
-          </button>
-        ))}
-
-        {irA && <div className="ayer">
-          {puedeMarcar(ayer, hoy, marcas) && (
-            <button type="button" onClick={() => cargar(marcar(ayer))}>Marcar ayer, {diaSemana(ayer)}</button>
-          )}
-          {puedeDeshacer(ayer, hoy, marcas) && (
-            <button type="button" onClick={() => deshacer(ayer)}>Quitar ayer, {diaSemana(ayer)}</button>
-          )}
-        </div>}
+        {irA && <MarcarEjercicio marcas={marcas} alMarcar={cargar} />}
       </div>
     </section>
   )

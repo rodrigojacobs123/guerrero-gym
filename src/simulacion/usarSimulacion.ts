@@ -41,7 +41,7 @@ export function usarSimulacion(real: AppGuerrero): Simulacion {
   const { fase, mensaje } = real.sincro
   const app = useMemo<AppGuerrero>(() => ({
     almacen, estado, guardado: simulada.guardado, hoy: estado.hoy, fallo: '',
-    marcar: no, marcarHoy: no, deshacer: no, aplicar: no,
+    marcar: no, marcarHoy: no, cambiarActividades: no, deshacer: no, aplicar: no,
     sincro: { fase, mensaje, ahora: nada, conectar: nada, desconectar: nada },
   }), [almacen, estado, simulada, fase, mensaje])
   return {
