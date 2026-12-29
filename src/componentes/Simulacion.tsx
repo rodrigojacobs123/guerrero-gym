@@ -34,7 +34,7 @@ export function Simulacion({ real, alSalir }: { real: AppGuerrero; alSalir: () =
           <button type="button" className="secundario" onClick={fallar}>Fallar semana</button>
           <button type="button" className="secundario" disabled={!siguiente} onClick={evolucionar}>Siguiente forma</button>
         </section>
-        <BarraInferior actual={pantalla} alCambiar={setPantalla} sinSubir />
+        <BarraInferior actual={pantalla} alCambiar={setPantalla} apagadas={['habitos', 'subir']} />
       </main>
       {escena}
     </ContextoGuerrero>

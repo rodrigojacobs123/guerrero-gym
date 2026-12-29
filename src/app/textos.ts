@@ -1,4 +1,4 @@
-import type { Actividad, Fecha, RecordPersonal, Zona } from '../reglas/tipos'
+import type { Actividad, Fecha, RecordPersonal, Vigencia, Zona } from '../reglas/tipos'
 
 export const FORMAS = ['Despertar', 'Chispa', 'Corriente', 'Forja', 'Tormenta', 'Soberano']
 
@@ -30,6 +30,12 @@ export const fechaLarga = (fecha: Fecha) => `${diaSemana(fecha)} ${diaYMes(fecha
 export const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 
 const numero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 })
+const conCentesimas = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 })
+/** 1.5 L */
+export const conUnidad = (n: number, unidad?: string) => `${conCentesimas.format(n)}${unidad ? ` ${unidad}` : ''}`
+/** 7 días por semana, 1.5 L al día */
+export const describirMeta = ({ dias, cantidad, unidad }: Vigencia) =>
+  `${plural(dias, 'día', 'días')} por semana${cantidad === undefined ? '' : `, ${conUnidad(cantidad, unidad)} al día`}`
 export const kg = (n: number) => `${numero.format(n)} kg`
 export const porcentaje = (fraccion: number) => `${numero.format(fraccion * 100)} %`
 

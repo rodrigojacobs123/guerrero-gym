@@ -1,4 +1,5 @@
 import { asignarZona, confirmarDiasPrevios } from '../src/datos/acciones.ts'
+import { anotar, crearHabito } from '../src/datos/habitos.ts'
 import type { Guardado } from '../src/datos/tipos.ts'
 import { fusionar } from '../src/excel/fusionar.ts'
 import { serie } from '../src/reglas/ayudas-pruebas.ts'
@@ -32,3 +33,15 @@ export function mesInventado(): Guardado {
 /** Los 5 días de cada una de las primeras semanas: una semana, un punto. */
 export const semanasCumplidas = (semanas: number): Guardado =>
   conDias(...Array.from({ length: semanas }, (_, s) => [0, 1, 2, 3, 4].map((d) => sumarDias('2026-12-28', s * 7 + d))).flat())
+
+/** Hábitos inventados de las tres clases, vigentes desde la primera semana. */
+export function conHabitos(g: Guardado = conDias()): Guardado {
+  const antes = enMexico('2026-12-23')
+  g = crearHabito(g, 'leer', { nombre: 'Leer', clase: 'hecho', dias: 4 }, antes)
+  g = crearHabito(g, 'agua', { nombre: 'Agua', clase: 'cantidad', dias: 7, cantidad: 2, unidad: 'L' }, antes)
+  return crearHabito(g, 'refresco', { nombre: 'Sin refresco', clase: 'evitar', dias: 5 }, antes)
+}
+
+/** Anota cada día en su día. */
+export const anotados = (g: Guardado, id: string, total: number, ...fechas: string[]): Guardado =>
+  fechas.reduce((previo, fecha) => anotar(previo, id, fecha, total, enMexico(fecha)), g)

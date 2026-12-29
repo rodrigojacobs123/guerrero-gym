@@ -82,6 +82,7 @@ test('el letrero sigue en cada pantalla; Subir, Ajustes y el botón de hoy no es
     await boton(page, pantalla).click()
     await expect(letrero(page)).toBeVisible()
     await expect(boton(page, 'Subir')).toBeDisabled()
+    await expect(boton(page, 'Hábitos')).toBeDisabled()
     await expect(boton(page, 'Ajustes')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /Hoy hice ejercicio|Marcar ayer|Excel/ })).toHaveCount(0)
   }

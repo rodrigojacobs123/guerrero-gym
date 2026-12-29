@@ -1,6 +1,6 @@
 .barra {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   padding: 0 calc(var(--seguro-derecha) + 8px) var(--seguro-abajo) calc(var(--seguro-izquierda) + 8px);
   background: var(--noche);
   border-top: 1px solid var(--acero);

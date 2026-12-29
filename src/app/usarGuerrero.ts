@@ -126,6 +126,7 @@ export function iniciarGuerrero(): { app: AppGuerrero | null; error: string } {
 
   const aplicar = useCallback(async (cambio: (g: Guardado) => Guardado) => {
     if (!almacen) return false
+    setHoy(fechaMexico(new Date()))
     try {
       setGuardado(await almacen.cambiar(cambio))
     } catch {
@@ -170,7 +171,6 @@ export function iniciarGuerrero(): { app: AppGuerrero | null; error: string } {
     cambiarActividades: (fecha: Fecha, actividades: Actividad[]) => aplicar((g) => acciones.cambiarActividades(g, fecha, actividades, new Date())),
     marcarHoy: (actividad: Actividad) => {
       const ahora = new Date()
-      setHoy(fechaMexico(ahora))
       return aplicar((g) => acciones.marcar(g, fechaMexico(ahora), ahora, actividad))
     },
     deshacer: (fecha: Fecha) => aplicar((g) => acciones.deshacer(g, fecha, new Date())),

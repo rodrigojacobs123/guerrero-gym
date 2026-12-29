@@ -5,6 +5,7 @@ import { faltaInstalar, GuiaInstalar } from '../componentes/GuiaInstalar'
 import { Simulacion } from '../componentes/Simulacion'
 import { Ajustes } from '../pantallas/Ajustes'
 import { Calendario } from '../pantallas/Calendario'
+import { Habitos } from '../pantallas/Habitos'
 import { Inicio } from '../pantallas/Inicio'
 import '../pantallas/Pantalla.css'
 import { Records } from '../pantallas/Records'
@@ -47,6 +48,7 @@ function Principal({ app, alInstalar, alSimular }: { app: AppGuerrero; alInstala
         {/* Inicio sigue montado detrás de las demás: volver a crear al guerrero tarda y gasta memoria. */}
         <div className="escritorio">
           <Inicio activa={pantalla === 'inicio' && !enEscena} arte={arte} recordatoriosCaidos={avisos.caidos} irA={setPantalla} />
+          {pantalla === 'habitos' && <Habitos />}
           {pantalla === 'calendario' && <Calendario />}
           {pantalla === 'records' && <Records irASubir={() => setPantalla('subir')} />}
           {pantalla === 'subir' && <Subir irAAjustes={() => setPantalla('ajustes')} />}

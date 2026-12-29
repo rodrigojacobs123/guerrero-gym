@@ -1,0 +1,248 @@
+.habitos .habito {
+  margin-top: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--acero);
+}
+
+.habitos .nombre {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.habitos p.nombre {
+  padding: 10px 0;
+}
+
+.habitos button.nombre {
+  display: grid;
+  grid-template-columns: auto 18px;
+  justify-content: start;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hueso);
+  font-family: inherit;
+  text-align: left;
+}
+
+.habitos button.nombre svg {
+  width: 18px;
+  height: 18px;
+  color: var(--bruma);
+}
+
+.habitos .habito > .tenue,
+.habitos li > .tenue {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.habitos .avance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px;
+  align-items: center;
+  gap: 12px;
+}
+
+.habitos .avance .semana {
+  gap: 8px;
+}
+
+.habitos .avance .semana > p {
+  min-width: 38px;
+  font-size: 24px;
+}
+
+.habitos .marcar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 0 6px;
+  border: 1.5px solid var(--oro);
+  border-radius: 6px;
+  background: none;
+  color: var(--oro);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.habitos .marcar[data-logrado] {
+  background: var(--oro);
+  color: #1a1203;
+}
+
+.habitos .marcar svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+
+.habitos .nota {
+  margin: 10px 0 0;
+}
+
+.habitos .acciones,
+.habitos form {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.habitos .anotar {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.habitos .anotar label,
+.habitos .anotar p,
+.habitos .anotar .principal {
+  grid-column: 1 / -1;
+}
+
+.habitos .anotar button {
+  min-height: 48px;
+  font-size: 18px;
+}
+
+.habitos form p {
+  margin: 0;
+}
+
+.habitos form p[role='alert'] {
+  padding-left: 12px;
+  border-left: 3px solid var(--oro);
+}
+
+.habitos .editar label,
+.habitos .anotar label,
+.habitos legend {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.habitos input[type='text'] {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 0 12px;
+  border: 1.5px solid #3a4a7d;
+  border-radius: 6px;
+  background: var(--noche);
+  color: var(--hueso);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.habitos .cantidad {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.habitos fieldset {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.habitos legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.habitos .dias {
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.habitos fieldset label {
+  position: relative;
+  display: grid;
+}
+
+.habitos fieldset input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+
+.habitos fieldset span {
+  display: grid;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 6px;
+  background: var(--acero);
+  font-size: 18px;
+}
+
+.habitos .dias span {
+  justify-items: center;
+  padding: 0;
+}
+
+.habitos fieldset input:checked + span {
+  background: var(--oro);
+  color: #1a1203;
+  font-weight: 700;
+}
+
+.habitos fieldset input:focus-visible + span {
+  outline: 3px solid var(--hueso);
+  outline-offset: 2px;
+}
+
+.habitos form + .secundario,
+.habitos .confirmar {
+  margin-top: 28px;
+}
+
+.habitos .confirmar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.habitos .confirmar p {
+  grid-column: 1 / -1;
+}
+
+.habitos ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.habitos .quitado {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.habitos .quitado button {
+  width: auto;
+  min-height: 48px;
+  padding: 0 14px;
+  font-size: 17px;
+}
