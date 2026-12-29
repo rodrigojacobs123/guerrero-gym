@@ -10,6 +10,7 @@ import { Semana } from '../componentes/Semana'
 import { aDatos } from '../datos/acciones'
 import type { NumeroDeForma } from '../guerrero/formas'
 import { lunesDe } from '../reglas/fechas'
+import { habitosDeHoy, vigenciaEn } from '../reglas/habitos'
 import './Inicio.css'
 
 type Props = {
@@ -17,14 +18,15 @@ type Props = {
   arte: ArteDeFormas
   recordatoriosCaidos?: boolean
   /** Sin él es la simulación: no hay adónde ir ni días que marcar. */
-  irA?: (pantalla: 'subir' | 'ajustes') => void
+  irA?: (pantalla: 'habitos' | 'subir' | 'ajustes') => void
 }
 
 export function Inicio({ activa, arte, recordatoriosCaidos, irA }: Props) {
   const app = usarGuerrero()
   const { estado, guardado, hoy, sincro } = app
   const [destello, setDestello] = useState(0)
-  const marcas = useMemo(() => aDatos(guardado).marcas, [guardado])
+  const { marcas, habitos = [] } = useMemo(() => aDatos(guardado), [guardado])
+  const deHoy = habitos.some((h) => vigenciaEn(h, hoy)) ? habitosDeHoy(habitos, hoy) : null
   const marcados = useMemo(() => new Set(marcas.map((m) => m.fecha)), [marcas])
   const avisos = useMemo(() => calcularAvisos(estado, guardado, recordatoriosCaidos), [estado, guardado, recordatoriosCaidos])
   const niveles = useMemo(() => nivelesVisibles(estado), [estado])
@@ -64,7 +66,15 @@ export function Inicio({ activa, arte, recordatoriosCaidos, irA }: Props) {
           <p>{siguienteUmbral === null ? plural(puntos, 'punto', 'puntos') : `${puntos} de ${siguienteUmbral} puntos para ${FORMAS[forma]}`}</p>
         </div>
 
-        {irA && <MarcarEjercicio marcas={marcas} alMarcar={cargar} />}
+        {irA && (
+          <MarcarEjercicio marcas={marcas} alMarcar={cargar}>
+            {deHoy && (
+              <button type="button" onClick={() => irA('habitos')}>
+                Hábitos de hoy: {deHoy.tocan.length ? `${deHoy.hechos.length} de ${deHoy.tocan.length}` : 'listos'}
+              </button>
+            )}
+          </MarcarEjercicio>
+        )}
       </div>
     </section>
   )

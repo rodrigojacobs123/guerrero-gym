@@ -174,6 +174,12 @@ button.aviso {
   margin-top: -8px;
 }
 
+/* Dos en el mismo renglón, también en un iPhone chico. */
+.ayer button:not(:only-child) {
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
 .ayer p {
   margin: 0;
   color: var(--bruma);

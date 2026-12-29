@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest'
+import { conDias } from '../../e2e/app'
+import { anotados, conHabitos } from '../../e2e/datos'
 import { confirmarDiasPrevios } from '../datos/acciones'
 import { VACIO, type Guardado } from '../datos/tipos'
 import { aDatos } from '../datos/acciones'
@@ -27,6 +29,20 @@ test('antes de la carga inicial pide confirmar; después avisa solo de la semana
     'Tu Excel trae un entrenamiento del martes 5 de enero sin marcar. Cuenta para tus récords, no para la semana.',
     'Tu Excel trae un entrenamiento del jueves 7 de enero. Márcalo si fuiste al gym.',
   ])
+})
+
+test('el lunes nombra lo que falta de la semana pasada, y lleva a Hábitos si es uno de ellos', () => {
+  const de = (n: number) => ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09'].slice(0, n)
+  const con = (gym: number, leer: number) => {
+    let g = conHabitos(conDias(...de(gym)))
+    g = anotados(g, 'leer', 1, ...de(leer))
+    return anotados(anotados(g, 'agua', 2, ...de(6)), 'refresco', 1, ...de(5))
+  }
+  const avisos = (g: Guardado) => calcularAvisos(calcularEstado(aDatos(g), el('2027-01-11')), g).filter((a) => a.texto.startsWith('Marca'))
+  expect(avisos(con(4, 3))).toEqual([{ texto: 'Marca el domingo hoy, si lo hiciste. Falta: ejercicio, Agua y Leer.', ir: 'habitos' }])
+  expect(avisos(con(4, 2))).toEqual([]) // Leer ya no alcanza: no hay nada que salvar
+  const conAgua = anotados(con(4, 4), 'agua', 2, '2027-01-10')
+  expect(avisos(conAgua)).toEqual([{ texto: 'Marca el domingo hoy, si lo hiciste. Falta: ejercicio.' }])
 })
 
 test('varios días que ya no se pueden marcar van en un solo aviso', () => {

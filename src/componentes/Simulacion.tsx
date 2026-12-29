@@ -24,7 +24,7 @@ export function Simulacion({ real, alSalir }: { real: AppGuerrero; alSalir: () =
       <main className="app" inert={enEscena}>
         <div className="escritorio">
           <Inicio activa={pantalla === 'inicio' && !enEscena} arte={arte} />
-          {pantalla === 'calendario' && <Calendario key={app.hoy} />}
+          {pantalla === 'calendario' && <Calendario key={app.hoy} soloVer />}
           {pantalla === 'records' && <Records />}
         </div>
         <section className="simulacion" aria-label="Simulación">

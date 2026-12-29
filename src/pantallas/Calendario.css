@@ -79,3 +79,94 @@
 .calendario tr[data-estado='cumplida'] strong {
   color: var(--oro);
 }
+
+.calendario .resultado button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0 0 8px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: left;
+}
+
+.calendario .resultado button[aria-pressed='true'] {
+  border-left-color: var(--rayo);
+}
+
+.detalle h3 {
+  margin: 20px 0 4px;
+  font-size: 19px;
+}
+
+.detalle ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detalle li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--acero);
+}
+
+.detalle li > span:first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.detalle li > span:first-child::first-letter {
+  text-transform: uppercase;
+}
+
+.detalle li strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.detalle li[data-cumplido] strong {
+  color: var(--oro);
+}
+
+.detalle li > button {
+  min-height: 44px;
+  padding: 0 0 0 8px;
+  border: 0;
+  background: none;
+  color: var(--rayo);
+  font: inherit;
+  font-weight: 600;
+}
+
+.corregir {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+  width: 100%;
+  padding-bottom: 14px;
+}
+
+.corregir p,
+.corregir label {
+  grid-column: 1 / -1;
+}
+
+.corregir label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.corregir input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--oro);
+}

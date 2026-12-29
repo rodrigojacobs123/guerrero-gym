@@ -5,18 +5,24 @@ import { puedeMarcar } from '../reglas/asistencia'
 import { REGLAS } from '../reglas/config'
 import type { Estado } from '../reglas/estado'
 import { sumarDias } from '../reglas/fechas'
-import { fechaLarga } from './textos'
+import { enLista, fechaLarga } from './textos'
 
-export type Aviso = { texto: string; ir?: 'subir' | 'ajustes' }
+export type Aviso = { texto: string; ir?: 'habitos' | 'subir' | 'ajustes' }
 
 /** Lo que conviene atender hoy, de lo más urgente a lo menos. */
 export function calcularAvisos(estado: Estado, guardado: Guardado, recordatoriosCaidos = false): Aviso[] {
-  const { marcas, historial } = aDatos(guardado)
+  const { marcas, historial, habitos = [] } = aDatos(guardado)
   const avisos: Aviso[] = []
   if (estado.hoy < REGLAS.inicio)
     avisos.push({ texto: `Empiezas el ${fechaLarga(REGLAS.inicio)}. Ese día se activa el botón.` })
-  if (estado.semanas.at(-2)?.estado === 'pendiente')
-    avisos.push({ texto: 'Te falta 1 día para cumplir la semana pasada. Marca el domingo hoy, si fuiste.' })
+  const pasada = estado.semanas.at(-2)
+  if (pasada?.estado === 'pendiente') {
+    const deHabitos = pasada.habitos.filter((h) => h.dias < h.meta).map(({ id }) => habitos.find((h) => h.id === id)!.nombre)
+    const falta = [...(pasada.dias < REGLAS.metaDias ? ['ejercicio'] : []), ...deHabitos]
+    avisos.push(pasada.habitos.length
+      ? { texto: `Marca el domingo hoy, si lo hiciste. Falta: ${enLista.format(falta)}.`, ...(deHabitos.length > 0 && { ir: 'habitos' as const }) }
+      : { texto: 'Te falta 1 día para cumplir la semana pasada. Marca el domingo hoy, si lo hiciste.' })
+  }
   if (debeExportar(historial, estado.hoy))
     avisos.push({ texto: 'Sube tu Excel esta semana: MacroFactor solo exporta las últimas 4.', ir: 'subir' })
 
