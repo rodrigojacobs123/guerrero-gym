@@ -38,10 +38,10 @@ export function calcularProgreso(semanas: Semana[], reglas: Reglas = REGLAS): Pr
   return p
 }
 
-/** De 0 a 1, dentro de la forma actual. */
-export function intensidadAura(diasSemana: number, racha: number, reglas: Reglas = REGLAS): number {
+/** De 0 a 1, dentro de la forma actual. avance: cuánto va de la semana, de 0 a 1. */
+export function intensidadAura(avance: number, racha: number, reglas: Reglas = REGLAS): number {
   const { base, porDias, porRacha, rachaMaxima } = reglas.aura
   return base
-    + porDias * (Math.min(diasSemana, reglas.metaDias) / reglas.metaDias)
+    + porDias * avance
     + porRacha * (Math.min(racha, rachaMaxima) / rachaMaxima)
 }

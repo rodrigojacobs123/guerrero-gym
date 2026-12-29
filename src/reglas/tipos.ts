@@ -1,17 +1,32 @@
 /** Día en México, como 'AAAA-MM-DD'. Se puede comparar y ordenar como texto. */
 export type Fecha = string
 
+export const ACTIVIDADES = ['gym', 'cardio', 'deporte'] as const
+export type Actividad = (typeof ACTIVIDADES)[number]
+
 export type Marca = {
   fecha: Fecha
   /** Día en que se tocó el botón: una marca de ayer solo se deshace ese mismo día. */
   creadaEl: Fecha
   origen: 'boton' | 'inicial'
+  /** Ausente en las marcas de cuando solo contaba el gym. */
+  actividades?: Actividad[]
 }
+
+export type Clase = 'hecho' | 'cantidad' | 'evitar'
+/** Vale desde ese lunes hasta la siguiente vigencia. dias es la meta semanal; 0 si se quitó. */
+export type Vigencia = { desde: Fecha; dias: number; cantidad?: number; unidad?: string }
+/** totales: lo logrado cada día. Sin cantidad, 1 es que se logró. */
+export type Habito = { id: string; nombre: string; clase: Clase; vigencias: Vigencia[]; totales: Record<Fecha, number> }
+export type HabitoEnSemana = { id: string; dias: number; meta: number }
 
 export type Semana = {
   numero: number
   lunes: Fecha
+  /** Días de ejercicio. */
   dias: number
+  /** Los hábitos propios que valían esa semana. */
+  habitos: HabitoEnSemana[]
   estado: 'cumplida' | 'incumplida' | 'pendiente' | 'en curso'
 }
 

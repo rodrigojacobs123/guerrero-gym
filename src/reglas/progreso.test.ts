@@ -4,7 +4,7 @@ import type { Semana } from './tipos.ts'
 
 const ESTADOS = { C: 'cumplida', I: 'incumplida', P: 'pendiente', E: 'en curso' } as const
 const s = (patron: string): Semana[] =>
-  [...patron].map((letra, i) => ({ numero: i + 1, lunes: '2026-12-28', dias: 0, estado: ESTADOS[letra as keyof typeof ESTADOS] }))
+  [...patron].map((letra, i) => ({ numero: i + 1, lunes: '2026-12-28', dias: 0, habitos: [], estado: ESTADOS[letra as keyof typeof ESTADOS] }))
 const C = (n: number) => 'C'.repeat(n)
 
 test.each([
@@ -36,5 +36,5 @@ test('la deuda se acumula hasta 5 y cada semana cumplida recupera 1', () => {
 })
 
 test.each([[0, 0, 0.2], [5, 0, 0.45], [0, 8, 0.75], [5, 8, 1], [7, 20, 1]])('aura con %i días y racha %i', (dias, racha, valor) => {
-  expect(intensidadAura(dias, racha)).toBeCloseTo(valor, 10)
+  expect(intensidadAura(Math.min(dias, 5) / 5, racha)).toBeCloseTo(valor, 10)
 })

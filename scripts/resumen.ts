@@ -78,7 +78,7 @@ function guardarTablas(estado: Estado, historial: Historial, reglas: Reglas, ens
   const carpeta = join(PRIVADO, ensayo ? 'resumen-ensayo' : 'resumen')
   mkdirSync(carpeta, { recursive: true })
   const tablas: Record<string, Fila[]> = {
-    semanas: estado.semanas,
+    semanas: estado.semanas.map(({ habitos: _, ...semana }) => semana),
     records: estado.records,
     sesiones: agruparSesiones(seriesDe(historial), reglas).map(({ series, ...s }) =>
       ({ ...s, series: series.map((x) => `${x.peso ?? 'sin peso'}x${x.reps}`).join(' ') })),
