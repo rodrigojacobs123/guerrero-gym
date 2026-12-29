@@ -10,6 +10,8 @@ export interface Almacen {
   /** La forma más alta cuya evolución ya se vio en este teléfono. Al empezar, la 1. */
   leerCinematicaVista(): Promise<number>
   guardarCinematicaVista(forma: number): Promise<void>
+  /** También puede bajarla: una forma ganada por error y perdida al corregir no cuenta como vista. */
+  fijarCinematicaVista(forma: number): Promise<void>
   leerArte(ruta: string): Promise<{ sha: string; archivo: Blob } | null>
   /** Todo en una transacción: o quedan todos los archivos o ninguno. */
   guardarArte(archivos: { ruta: string; sha: string; archivo: Blob }[]): Promise<void>
@@ -72,6 +74,7 @@ export async function abrirAlmacen(nombre = 'guerrero'): Promise<Almacen> {
       if (forma > antes) await tx.store.put(forma, 'cinematica')
       await tx.done
     }),
+    fijarCinematicaVista: (forma) => usar(async (bd) => void await bd.put('datos', forma, 'cinematica')),
     leerArte: (ruta) => usar(async (bd) => {
       const guardado = await bd.get('arte', ruta)
       return guardado ? { sha: guardado.sha, archivo: new Blob([guardado.bytes], { type: guardado.tipo }) } : null

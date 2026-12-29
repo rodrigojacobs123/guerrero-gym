@@ -79,3 +79,10 @@ test('recuerda la última cinemática vista, sin retroceder ni tocar los datos',
   expect(await otra.leerCinematicaVista()).toBe(3)
   expect(aDatos(await otra.leer()).marcas).toHaveLength(1)
 })
+
+test('la cinemática vista puede bajar cuando la forma se ganó por error', async () => {
+  const a = await abrirAlmacen('cinematica corregida')
+  await a.guardarCinematicaVista(3)
+  await a.fijarCinematicaVista(2)
+  expect(await a.leerCinematicaVista()).toBe(2)
+})

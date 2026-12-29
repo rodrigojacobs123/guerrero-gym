@@ -62,6 +62,13 @@ export function usarArte({ almacen, sincro, estado }: AppGuerrero): ArteDeFormas
   }, [almacen])
 
   useEffect(() => {
+    // Con Infinity no se sabe cuál vio: no se toca.
+    if (vista === undefined || !Number.isFinite(vista) || vista <= alcanzada) return
+    setVista(alcanzada)
+    almacen.fijarCinematicaVista(alcanzada).catch(() => {})
+  }, [almacen, vista, alcanzada])
+
+  useEffect(() => {
     let vigente = true
     const formas = Array.from({ length: alcanzada }, (_, i) => i + 1)
     const abrir = (forma: number, cara: Vista) => arteGuardado(almacen, carpeta(forma), cara).catch(() => null)
@@ -148,6 +155,7 @@ export function usarArte({ almacen, sincro, estado }: AppGuerrero): ArteDeFormas
         descargando: bajando.includes(alcanzada),
         buscada: buscadas.includes(alcanzada),
         conToken: sincro.fase !== 'sin token',
+        conProblema: sincro.fase === 'token' || sincro.fase === 'permiso',
         danada: danadas.includes(alcanzada),
       }),
     }

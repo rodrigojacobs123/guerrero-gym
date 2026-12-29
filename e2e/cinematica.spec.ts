@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { ARCHIVOS, type Vista } from '../src/datos/arte.ts'
 import { TOKEN_FALSO } from '../src/datos/github-falso.ts'
+import { marcar } from '../src/datos/acciones.ts'
 import { abrirApp, enMexico } from './app'
 import { semanasCumplidas } from './datos'
 import { conGitHubFalso } from './github'
@@ -217,6 +218,27 @@ test('un dibujo que se sube después aparece al sincronizar, sin reiniciar la ap
   await page.getByRole('button', { name: 'Ajustes' }).click()
   await page.getByRole('button', { name: 'Sincronizar' }).click()
   await expect(page.getByRole('button', { name: 'Ver evolución a Chispa' })).toBeEnabled({ timeout: 15_000 })
+})
+
+test('una forma ganada por error no gasta su cinemática', async ({ page }) => {
+  const lunes = enMexico('2027-01-25')
+  const datos = ['2027-01-18', '2027-01-19', '2027-01-20', '2027-01-21'].reduce((g, f) => marcar(g, f, enMexico(f)), semanasCumplidas(3))
+  await abrirApp(page, { ahora: lunes, datos, formas: [1, 2] })
+  await page.getByRole('button', { name: /^Marcar ayer/ }).click()
+  await page.getByRole('button', { name: 'Saltar' }).click()
+  await expect(cinematica(page)).toHaveCount(0)
+  await page.getByRole('button', { name: /^Quitar ayer/ }).click()
+  await expect(page.getByText('Forma 1 de 6')).toBeVisible()
+  await page.getByRole('button', { name: /^Marcar ayer/ }).click()
+  await expect(cinematica(page)).toBeVisible()
+})
+
+test('con el token vencido, la espera manda a revisar el token', async ({ page }) => {
+  await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 401, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization' } }))
+  await abrirApp(page, { ...EN_FORMA_2, formas: [1] })
+  await guardarToken(page)
+  await page.reload()
+  await expect(page.getByText('Alcanzaste la forma 2. Revisa tu token en Ajustes para verla.')).toBeVisible()
 })
 
 test('Evoluciones lista solo las alcanzadas y las repite', async ({ page }) => {

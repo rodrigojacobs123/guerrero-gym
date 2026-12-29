@@ -25,14 +25,17 @@ type Espera = {
   /** Ya se buscó en el repositorio y no estaba. */
   buscada: boolean
   conToken: boolean
+  /** GitHub rechazó el token: venció o no tiene permiso. */
+  conProblema?: boolean
   /** Está en el teléfono, pero no abre. */
   danada?: boolean
 }
 
-export function textoDeEspera({ alcanzada, visible, descargando, buscada, conToken, danada }: Espera): string | null {
+export function textoDeEspera({ alcanzada, visible, descargando, buscada, conToken, conProblema, danada }: Espera): string | null {
   if (visible >= alcanzada) return null
   const motivo = danada && !descargando ? 'Su dibujo no se pudo abrir.'
     : !conToken ? 'Conecta tu repositorio en Ajustes para verla.'
+    : conProblema ? 'Revisa tu token en Ajustes para verla.'
     : descargando ? 'Descargando su dibujo…'
     : buscada ? 'Su dibujo todavía no está en tu repositorio.'
     : 'Conéctate a internet para verla.'

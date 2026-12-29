@@ -42,6 +42,7 @@ describe('lo que se dice mientras falta el arte', () => {
   test('dañado', () => expect(textoDeEspera({ ...caso, buscada: true, danada: true })).toBe('Alcanzaste la forma 2. Su dibujo no se pudo abrir.'))
   test('dañado sin token', () => expect(textoDeEspera({ ...caso, conToken: false, danada: true })).toBe('Alcanzaste la forma 2. Su dibujo no se pudo abrir.'))
   test('sin token', () => expect(textoDeEspera({ ...caso, conToken: false })).toBe('Alcanzaste la forma 2. Conecta tu repositorio en Ajustes para verla.'))
+  test('token vencido', () => expect(textoDeEspera({ ...caso, conProblema: true })).toBe('Alcanzaste la forma 2. Revisa tu token en Ajustes para verla.'))
   test('ya se ve', () => expect(textoDeEspera({ ...caso, visible: 2 })).toBeNull())
 })
 
