@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { fusionar } from '../excel/fusionar.ts'
 import { serie } from '../reglas/ayudas-pruebas.ts'
 import { calcularEstado } from '../reglas/estado.ts'
-import { aDatos, asignarZona, confirmarDiasPrevios, marcar } from './acciones.ts'
+import { aDatos, asignarZona, cambiarActividades, confirmarDiasPrevios, marcar } from './acciones.ts'
 import { abrirAlmacen } from './almacen.ts'
 import { crearGitHubFalso, TOKEN_FALSO } from './github-falso.ts'
 import { crearRepo } from './github.ts'
@@ -137,13 +137,15 @@ test('al conectar un teléfono por primera vez se une: no borra lo del repo ni l
 
 test('la comparación nombra lo que se pierde y lo que vuelve', () => {
   expect(compararRespaldo(nuevo, viejo, el('2027-01-10'))).toEqual({
-    marcas: { pierde: ['2027-01-04', '2027-01-05'], agrega: [] },
+    marcas: { pierde: ['2027-01-04', '2027-01-05'], agrega: [], cambia: [] },
     entrenamientos: { pierde: ['2027-01-04', '2027-01-05'], agrega: [], cambia: [] },
     zonas: 1,
     habitos: { pierde: 0, agrega: 0, cambian: 0 },
     forma: { antes: 1, ahora: 1 },
   })
-  expect(compararRespaldo(viejo, nuevo, el('2027-01-10')).marcas).toEqual({ pierde: [], agrega: ['2027-01-04', '2027-01-05'] })
+  expect(compararRespaldo(viejo, nuevo, el('2027-01-10')).marcas).toEqual({ pierde: [], agrega: ['2027-01-04', '2027-01-05'], cambia: [] })
+  const conCardio = cambiarActividades(nuevo, '2027-01-04', ['cardio'], el('2027-01-06'))
+  expect(compararRespaldo(conCardio, nuevo, el('2027-01-10')).marcas).toEqual({ pierde: [], agrega: [], cambia: ['2027-01-04'] })
   const otraSerie = { ...nuevo, historial: fusionar(nuevo.historial, { exportado: '2027-01-06T20:00:00', series: [serie('2027-01-05', 70, 8)] }).historial }
   expect(compararRespaldo(nuevo, otraSerie, el('2027-01-10')).entrenamientos.cambia).toEqual(['2027-01-05'])
 })

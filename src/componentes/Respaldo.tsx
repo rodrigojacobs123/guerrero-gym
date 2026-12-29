@@ -15,18 +15,24 @@ const nombrar = (fechas: Fecha[]) => {
 }
 
 /** Lo que cambiaría, de lo más grave a lo menos. */
-function describir({ marcas, entrenamientos, zonas, forma }: Comparacion): string[] {
+function describir({ marcas, habitos, entrenamientos, zonas, forma }: Comparacion): string[] {
   const dias = (n: number) => plural(n, 'día marcado', 'días marcados')
   const sesiones = (n: number) => plural(n, 'entrenamiento', 'entrenamientos')
+  const logrados = (n: number) => `${plural(n, 'día logrado', 'días logrados')} de tus hábitos.`
   const de = (fechas: Fecha[], frase: (n: number) => string) => fechas.length ? [`${frase(fechas.length)}: ${nombrar(fechas)}.`] : []
   const vuelve = (n: number) => (n === 1 ? 'Volvería' : 'Volverían')
+  const cambia = (n: number) => (n === 1 ? 'Cambiaría' : 'Cambiarían')
   return [
     ...de(marcas.pierde, (n) => `Perderías ${dias(n)}`),
+    ...(habitos.pierde ? [`Perderías ${logrados(habitos.pierde)}`] : []),
     ...de(entrenamientos.pierde, (n) => `Perderías ${sesiones(n)}`),
     ...(forma.antes === forma.ahora ? [] : [`Tu guerrero pasaría de ${FORMAS[forma.antes - 1]} a ${FORMAS[forma.ahora - 1]}.`]),
     ...de(marcas.agrega, (n) => `${vuelve(n)} ${dias(n)}`),
+    ...(habitos.agrega ? [`${vuelve(habitos.agrega)} ${logrados(habitos.agrega)}`] : []),
     ...de(entrenamientos.agrega, (n) => `${vuelve(n)} ${sesiones(n)}`),
-    ...de(entrenamientos.cambia, (n) => `${n === 1 ? 'Cambiaría' : 'Cambiarían'} ${sesiones(n)}`),
+    ...de(entrenamientos.cambia, (n) => `${cambia(n)} ${sesiones(n)}`),
+    ...de(marcas.cambia, (n) => `Cambiaría la actividad de ${plural(n, 'día', 'días')}`),
+    ...(habitos.cambian ? [`${cambia(habitos.cambian)} ${plural(habitos.cambian, 'hábito', 'hábitos')}.`] : []),
     ...(zonas ? [`${plural(zonas, 'ejercicio cambiaría', 'ejercicios cambiarían')} de zona.`] : []),
   ]
 }
@@ -86,7 +92,7 @@ export function Respaldo() {
       {error && <p className="nota" role="alert">{error}</p>}
       {!elegido && (
         <>
-          <p className="tenue">Un archivo con tus días, entrenamientos y zonas. No incluye tu token.</p>
+          <p className="tenue">Un archivo con tus días, hábitos, entrenamientos y zonas. No incluye tu token.</p>
           <div className="confirmar">
             <button type="button" className="secundario" onClick={() => void respaldar()}>Guardar respaldo</button>
             <label className="secundario elegir-respaldo">

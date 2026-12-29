@@ -1,9 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { cambiarActividades } from '../src/datos/acciones.ts'
 import { TOKEN_FALSO } from '../src/datos/github-falso.ts'
 import { crearRespaldo } from '../src/datos/respaldo.ts'
 import type { Guardado } from '../src/datos/tipos.ts'
 import { abrirApp, conDias, enMexico, sinEspacio } from './app'
+import { anotados, conHabitos } from './datos'
 import { conGitHubFalso } from './github'
 
 const HOY = enMexico('2027-01-06')
@@ -11,10 +13,10 @@ const DE_HOY = conDias('2027-01-04', '2027-01-05', '2027-01-06')
 const archivo = (g: Guardado, texto = crearRespaldo(g, enMexico('2027-01-04')).texto) =>
   ({ name: 'guerrero-2027-01-04.json', mimeType: 'application/json', buffer: Buffer.from(texto) })
 
-async function abrir(page: Page, { conToken = false } = {}) {
+async function abrir(page: Page, { conToken = false, datos = DE_HOY } = {}) {
   const github = await conGitHubFalso(page)
   await page.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }) })
-  const errores = await abrirApp(page, { ahora: HOY, datos: DE_HOY })
+  const errores = await abrirApp(page, { ahora: HOY, datos })
   await page.getByRole('button', { name: 'Ajustes' }).click()
   if (conToken) {
     await page.getByLabel('Token de GitHub').fill(TOKEN_FALSO)
@@ -97,4 +99,29 @@ test('sin espacio no dice que quedó restaurado', async ({ page }) => {
   await page.getByRole('button', { name: 'Restaurar', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('No pude guardar ese cambio.')
   await expect(page.getByText(/^Listo\. Tus datos/)).toHaveCount(0)
+})
+
+test('restaurar uno de antes de los hábitos dice qué se pierde, y no regresan del repositorio', async ({ page }) => {
+  let datos = anotados(conHabitos(DE_HOY), 'leer', 1, '2027-01-04', '2027-01-05', '2027-01-06')
+  datos = anotados(datos, 'agua', 2, '2027-01-04')
+  datos = anotados(datos, 'agua', 1, '2027-01-05') // no llegó a la meta: no era un día logrado
+  const { github } = await abrir(page, { conToken: true, datos })
+  await expect(page.getByText('Un archivo con tus días, hábitos, entrenamientos y zonas. No incluye tu token.')).toBeVisible()
+  await elegir(page, DE_HOY)
+  await expect(page.getByText('Perderías 4 días logrados de tus hábitos.')).toBeVisible()
+  await expect(page.getByText('Cambiarían 3 hábitos.')).toBeVisible()
+  await page.getByRole('button', { name: 'Restaurar', exact: true }).click()
+  await expect(page.getByText('Listo. Tus datos')).toBeVisible()
+  await page.clock.runFor(3000)
+  await expect.poll(() => github.ver('datos/habitos.json').habitos).toEqual({})
+  await expect.poll(() => github.ver('datos/habitos/2027-01.json').registros).toEqual({})
+  await page.reload()
+  await page.getByRole('button', { name: 'Hábitos', exact: true }).click()
+  await expect(page.getByText('Agrega lo que quieres mantener.')).toBeVisible()
+})
+
+test('dice si solo cambiaría la actividad de un día', async ({ page }) => {
+  await abrir(page)
+  await elegir(page, cambiarActividades(DE_HOY, '2027-01-05', ['cardio'], HOY))
+  await expect(page.getByText('Cambiaría la actividad de 1 día: 5 ene.')).toBeVisible()
 })

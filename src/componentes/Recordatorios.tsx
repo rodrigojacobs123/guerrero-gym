@@ -10,7 +10,7 @@ const TEXTOS = {
   activos: `Activados. Te aviso a las ${HORA}`,
   caidos: 'Se desactivaron. Actívalos otra vez para seguir recibiéndolos.',
   'sin token': 'Conecta primero tu repositorio: desde ahí se mandan los avisos.',
-  apagados: `Te aviso a las ${HORA} los días que te falte gym, y los domingos para subir tu Excel.`,
+  apagados: `Te aviso a las ${HORA} los días que te falte ejercicio, y los domingos para subir tu Excel.`,
 }
 
 export function Recordatorios({ avisos, alInstalar }: { avisos: Avisos; alInstalar: () => void }) {

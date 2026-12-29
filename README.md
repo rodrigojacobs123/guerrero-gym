@@ -1,8 +1,8 @@
 # Guerrero Gym
 
-App para iPhone que registra asistencia al gym y récords. Un guerrero gana aura y músculo cuando se cumple la semana y los pierde cuando no.
+App para iPhone que registra hábitos: ejercicio 5 días por semana (gym, cardio u otro deporte), los que cada quien agregue y los récords del gym. Un guerrero gana aura y músculo cuando se cumplen todos en la semana y los pierde cuando falla alguno.
 
-La app no trae datos de nadie. Las marcas, los entrenamientos y las imágenes del guerrero viven en el teléfono y en un repositorio privado aparte, que se abre con un token guardado solo en el teléfono.
+La app no trae datos de nadie. Las marcas, los hábitos, los entrenamientos y las imágenes del guerrero viven en el teléfono y en un repositorio privado aparte, que se abre con un token guardado solo en el teléfono.
 
 ## Cómo correrla
 

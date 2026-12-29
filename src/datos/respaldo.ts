@@ -44,7 +44,8 @@ export function leerRespaldo(texto: string): { guardado: Guardado; creado: Insta
 }
 
 export type Comparacion = {
-  marcas: { pierde: Fecha[]; agrega: Fecha[] }
+  /** cambia: los días en ambos lados con otra actividad. */
+  marcas: { pierde: Fecha[]; agrega: Fecha[]; cambia: Fecha[] }
   entrenamientos: { pierde: Fecha[]; agrega: Fecha[]; cambia: Fecha[] }
   /** Cuántos ejercicios cambian de zona. */
   zonas: number
@@ -58,6 +59,8 @@ export function compararRespaldo(actual: Guardado, respaldo: Guardado, ahora: Da
   const [antes, despues] = [aDatos(actual), aDatos(respaldo)]
   const faltan = (de: Fecha[], en: Fecha[]) => de.filter((f) => !en.includes(f)).sort()
   const [marcasAntes, marcasDespues] = [antes, despues].map(({ marcas }) => marcas.map((m) => m.fecha))
+  const [actividadesAntes, actividadesDespues] = [antes, despues].map(({ marcas }) =>
+    new Map(marcas.map(({ fecha, actividades = ['gym'] }) => [fecha, comoTexto(actividades)])))
   const [diasAntes, diasDespues] = [antes, despues].map(({ historial }) => historial.dias)
   const [logradosAntes, logradosDespues] = [antes, despues].map(({ habitos = [] }) =>
     habitos.flatMap((h) => Object.keys(h.totales).filter((f) => cuentaEl(h, f)).map((f) => `${h.id}/${f}`)))
@@ -65,7 +68,11 @@ export function compararRespaldo(actual: Guardado, respaldo: Guardado, ahora: Da
     new Map(habitos.map(({ id, nombre, clase, vigencias }) => [id, comoTexto({ nombre, clase, vigencias })])))
   const ejercicios = new Set([...Object.keys(antes.tabla), ...Object.keys(despues.tabla)])
   return {
-    marcas: { pierde: faltan(marcasAntes, marcasDespues), agrega: faltan(marcasDespues, marcasAntes) },
+    marcas: {
+      pierde: faltan(marcasAntes, marcasDespues),
+      agrega: faltan(marcasDespues, marcasAntes),
+      cambia: marcasAntes.filter((f) => marcasDespues.includes(f) && actividadesAntes.get(f) !== actividadesDespues.get(f)).sort(),
+    },
     entrenamientos: {
       pierde: faltan(Object.keys(diasAntes), Object.keys(diasDespues)),
       agrega: faltan(Object.keys(diasDespues), Object.keys(diasAntes)),
