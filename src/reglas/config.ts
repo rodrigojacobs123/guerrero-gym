@@ -23,6 +23,8 @@ export const REGLAS = {
   deudaMaxima: 5,
   /** MacroFactor solo exporta 4 semanas: se avisa antes de perder datos. */
   diasParaAvisarExport: 21,
+  /** Hora de México del recordatorio diario, y desde cuál ya no se manda si GitHub se retrasó. */
+  avisos: { hora: 7, horaLimite: 10 },
 }
 
 export type Reglas = typeof REGLAS
