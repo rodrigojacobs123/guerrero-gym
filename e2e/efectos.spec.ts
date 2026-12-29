@@ -87,6 +87,43 @@ test('cada forma se distingue de la anterior aun quieta, sin rayos ni partícula
   expect(await cambios(page, primera, await verForma(1), TODO)).toBeLessThan(0.001)
 })
 
+test('del borde azul al dorado no deja manchas grises', async ({ page }) => {
+  await abrir(page)
+  await congelar(page)
+  const ver = (aura: number, segundo: number) =>
+    page.evaluate(({ aura, segundo }) => {
+      window.guerrero!.fijarMovimientoReducido(true)
+      window.guerrero!.fijarForma(4)
+      window.guerrero!.fijarAura(aura)
+      Object.assign(window.guerrero!, { tiempo: segundo, tiempoEfectos: segundo })
+    }, { aura, segundo }).then(() => foto(page))
+  const manchas = (dato: string, sinAura: string) =>
+    page.evaluate(async (datos) => {
+      const [a, fondo] = await Promise.all(datos.map(async (dato) => {
+        const mapa = await createImageBitmap(await (await fetch(`data:image/png;base64,${dato}`)).blob())
+        const ctx = new OffscreenCanvas(mapa.width, mapa.height).getContext('2d')!
+        ctx.drawImage(mapa, 0, 0)
+        return ctx.getImageData(0, 0, mapa.width, mapa.height)
+      }))
+      // Gris y fuera del cuerpo: sin aura, ahí solo se ve el fondo oscuro.
+      const gris = (x: number, y: number) => {
+        const i = (y * a.width + x) * 4
+        const alto = Math.max(a.data[i], a.data[i + 1], a.data[i + 2])
+        const bajo = Math.min(a.data[i], a.data[i + 1], a.data[i + 2])
+        return alto > 60 && alto < 200 && alto - bajo < 30 && Math.max(fondo.data[i], fondo.data[i + 1]) < 20
+      }
+      // La línea fina entre los dos colores es inevitable; una mancha también es gris a 5 píxeles por lado.
+      let total = 0
+      for (let y = 5; y < a.height - 5; y++)
+        for (let x = 5; x < a.width - 5; x++)
+          if (gris(x, y) && gris(x - 5, y) && gris(x + 5, y) && gris(x, y - 5) && gris(x, y + 5)) total++
+      return total
+    }, [dato, sinAura])
+  let total = 0
+  for (const segundo of [0, 2, 5, 9, 14, 20]) total += await manchas(await ver(0.7, segundo), await ver(0, segundo))
+  expect(total / 6).toBeLessThan(40)
+})
+
 test('los rayos llegan solos desde la forma 2, y con movimiento reducido en ninguna', async ({ page }) => {
   await abrir(page)
   const ver = (forma: number, reducido: boolean) =>

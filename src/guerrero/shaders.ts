@@ -144,6 +144,10 @@ void main() {
   float halo = cerca.b * (0.35 + 0.65 * m) * uIntensidad;
   float luz = contorno * (0.35 + 0.5 * uIntensidad) + flama * uIntensidad + halo * 0.6 * uDensidad;
 
+  // Con dos colores, la capa delantera ilumina solo el contorno: se suma a la trasera, y dorado sobre azul da gris.
+  float dosColores = step(0.01, distance(uColorBorde, uColorAura));
+  luz = mix(luz, contorno * (0.35 + 0.5 * uIntensidad), uSoloOrilla * dosColores);
+
   // Delante del cuerpo solo se enciende el contorno: si no, destiñe piel y ropa.
   float dentro = smoothstep(0.55, 0.95, silueta(vUV).r);
   luz *= 1.0 - dentro * uSoloOrilla;
@@ -153,7 +157,7 @@ void main() {
   vec2 orilla = smoothstep(vec2(0.0), vec2(0.07, 0.05), adentro);
   float a = clamp(luz, 0.0, 1.0) * orilla.x * orilla.y * smoothstep(0.0, 0.12, uIntensidad) * uFuerza;
   // Lejos del cuerpo la luz es más débil: ahí se ve el color del borde.
-  vec3 base = mix(uColorBorde, uColorAura, smoothstep(0.25, 0.75, luz));
+  vec3 base = mix(uColorBorde, uColorAura, smoothstep(0.42, 0.58, luz));
   vec3 color = mix(base, uColorNucleo, clamp(contorno * 0.6 + flama * 0.35, 0.0, 1.0));
   finalColor = vec4(color * a, a);
 }`,
