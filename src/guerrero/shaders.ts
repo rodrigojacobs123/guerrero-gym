@@ -171,12 +171,12 @@ in vec2 vUV;
 out vec4 finalColor;
 uniform float uTiempo;
 uniform float uIntensidad;
-uniform vec3 uColorAura;
-uniform vec3 uColorNucleo;
 uniform vec3 uColorBorde;
 ${RUIDO}
 void main() {
   float lado = abs(vUV.x - 0.5) * 2.0;
+  // Solo azul: van debajo del aura, y su azul transparente sobre dorado da gris.
+  vec3 claro = mix(uColorBorde, vec3(1.0), 0.45);
 ${forma}
   finalColor = vec4(color * a, a);
 }`,
@@ -188,7 +188,7 @@ export const COLUMNA = VELO(`
   float haz = pow(1.0 - smoothstep(0.0, 1.0, lado), 1.4);
   float extremos = smoothstep(0.0, 0.35, vUV.y) * (1.0 - smoothstep(0.9, 1.0, vUV.y));
   float a = haz * (0.3 + 0.7 * n) * extremos * (0.45 + 0.45 * uIntensidad);
-  vec3 color = mix(uColorAura, uColorNucleo, haz * n);`)
+  vec3 color = mix(uColorBorde, claro, haz * n);`)
 
 /** Tela de energía: angosta en la cintura, ancha y deshilachada abajo. */
 export const MANTO = VELO(`
@@ -198,5 +198,4 @@ export const MANTO = VELO(`
   float tela = 1.0 - smoothstep(ancho - 0.22, ancho, lado);
   float extremos = smoothstep(0.0, 0.1, vUV.y) * (1.0 - smoothstep(0.62 + 0.3 * n, 1.0, vUV.y));
   float a = tela * (0.35 + 0.4 * pliegue + 0.25 * n) * extremos * (0.5 + 0.5 * uIntensidad);
-  vec3 color = mix(uColorAura, uColorNucleo, pliegue * n * 0.7);
-  color = mix(color, uColorBorde, smoothstep(ancho - 0.2, ancho, lado) * 0.6);`)
+  vec3 color = mix(uColorBorde, claro, pliegue * n);`)

@@ -87,16 +87,16 @@ test('cada forma se distingue de la anterior aun quieta, sin rayos ni partícula
   expect(await cambios(page, primera, await verForma(1), TODO)).toBeLessThan(0.001)
 })
 
-test('del borde azul al dorado no deja manchas grises', async ({ page }) => {
+for (const forma of [4, 6] as const) test(`del azul al dorado no deja manchas grises en la forma ${forma}`, async ({ page }) => {
   await abrir(page)
   await congelar(page)
-  const ver = (aura: number, segundo: number) =>
-    page.evaluate(({ aura, segundo }) => {
+  const ver = (aura: number, segundo: number, forma: 1 | 4 | 6) =>
+    page.evaluate(({ aura, segundo, forma }) => {
       window.guerrero!.fijarMovimientoReducido(true)
-      window.guerrero!.fijarForma(4)
+      window.guerrero!.fijarForma(forma)
       window.guerrero!.fijarAura(aura)
       Object.assign(window.guerrero!, { tiempo: segundo, tiempoEfectos: segundo })
-    }, { aura, segundo }).then(() => foto(page))
+    }, { aura, segundo, forma }).then(() => foto(page))
   const manchas = (dato: string, sinAura: string) =>
     page.evaluate(async (datos) => {
       const [a, fondo] = await Promise.all(datos.map(async (dato) => {
@@ -105,7 +105,7 @@ test('del borde azul al dorado no deja manchas grises', async ({ page }) => {
         ctx.drawImage(mapa, 0, 0)
         return ctx.getImageData(0, 0, mapa.width, mapa.height)
       }))
-      // Gris y fuera del cuerpo: sin aura, ahí solo se ve el fondo oscuro.
+      // Gris y fuera del cuerpo: en la forma 1 sin aura, ahí solo se ve el fondo oscuro.
       const gris = (x: number, y: number) => {
         const i = (y * a.width + x) * 4
         const alto = Math.max(a.data[i], a.data[i + 1], a.data[i + 2])
@@ -120,7 +120,7 @@ test('del borde azul al dorado no deja manchas grises', async ({ page }) => {
       return total
     }, [dato, sinAura])
   let total = 0
-  for (const segundo of [0, 2, 5, 9, 14, 20]) total += await manchas(await ver(0.7, segundo), await ver(0, segundo))
+  for (const segundo of [0, 2, 5, 9, 14, 20]) total += await manchas(await ver(0.7, segundo, forma), await ver(0, segundo, 1))
   expect(total / 6).toBeLessThan(40)
 })
 
