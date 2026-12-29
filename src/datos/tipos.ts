@@ -17,6 +17,8 @@ export type Guardado = {
   zonas: Record<string, ZonaAsignada>
   /** Cuándo se confirmaron los días previos a la app. */
   cargaInicial: Instante | null
+  /** Cuándo se restauró un respaldo por última vez. Entre dos copias, gana completa la restaurada más recientemente. */
+  restaurado?: Instante
 }
 
 export const VACIO: Guardado = { version: 1, marcas: {}, historial: HISTORIAL_VACIO, zonas: {}, cargaInicial: null }

@@ -80,3 +80,43 @@
   font-size: 17px;
   font-weight: 500;
 }
+
+.ajustes .confirmar .principal {
+  margin-top: 0;
+}
+
+.elegir-respaldo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 0 8px;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.ajustes .elegir-respaldo input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+}
+
+.elegir-respaldo:focus-within {
+  outline: 3px solid var(--hueso);
+  outline-offset: 2px;
+}
+
+.revisar-respaldo h3 {
+  margin: 12px 0 4px;
+  font-size: 19px;
+}
+
+.revisar-respaldo ul {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.revisar-respaldo li {
+  padding: 3px 0;
+}

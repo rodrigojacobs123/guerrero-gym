@@ -37,6 +37,8 @@ function unirHistoriales(a: Historial, b: Historial): Historial {
 
 /** Junta dos copias sin perder cambios. Da lo mismo en cualquier orden y se puede repetir. */
 export function unir(a: Guardado, b: Guardado): Guardado {
+  // Restaurar reemplaza: si se uniera, lo más nuevo de la otra copia regresaría solo.
+  if (a.restaurado !== b.restaurado) return (a.restaurado ?? '') > (b.restaurado ?? '') ? a : b
   const primera = [a.cargaInicial, b.cargaInicial].filter((c) => c !== null).sort()[0] ?? null
   // Los días previos se confirman una sola vez: si se repitió en otro equipo, solo valen los de la primera.
   const marcasDe = (g: Guardado) => g.cargaInicial === primera ? g.marcas
@@ -49,5 +51,6 @@ export function unir(a: Guardado, b: Guardado): Guardado {
     historial: unirHistoriales(a.historial, b.historial),
     zonas: masRecientes(a.zonas, b.zonas, (z) => z.cambiada),
     cargaInicial: primera,
+    ...(a.restaurado && { restaurado: a.restaurado }),
   }
 }

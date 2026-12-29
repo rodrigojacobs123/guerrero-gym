@@ -6,6 +6,7 @@ import { usarGuerrero } from '../app/usarGuerrero'
 import { ElegirZona } from '../componentes/ElegirZona'
 import { Galeria } from '../componentes/Galeria'
 import { Recordatorios } from '../componentes/Recordatorios'
+import { Respaldo } from '../componentes/Respaldo'
 import { asignarZona } from '../datos/acciones'
 import { ErrorDeGitHub, REPO_DE_DATOS } from '../datos/github'
 import './Ajustes.css'
@@ -23,6 +24,7 @@ export function Ajustes({ arte, alVerEvolucion, avisos, alInstalar }: Props) {
       <h1>Ajustes</h1>
       <Repositorio />
       <Recordatorios avisos={avisos} alInstalar={alInstalar} />
+      <Respaldo />
       <Galeria alcanzada={estado.forma} listas={evolucionesListas(estado.forma, arte.conArte)} alVer={alVerEvolucion} />
       {ejercicios.length > 0 && (
         <details className="zonas-ejercicios">

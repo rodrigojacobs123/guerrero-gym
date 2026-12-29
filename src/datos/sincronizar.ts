@@ -1,5 +1,5 @@
 import type { Almacen } from './almacen.ts'
-import { esArchivoDeDatos, juntar, MES_VACIO, repartir } from './archivos.ts'
+import { esArchivoDeDatos, EXPORTS, juntar, repartir, sinDatos } from './archivos.ts'
 import { Conflicto, ErrorDeGitHub, REPO_DE_DATOS, type Repo } from './github.ts'
 import { VACIO, type Guardado } from './tipos.ts'
 import { comoTexto, unir } from './unir.ts'
@@ -10,9 +10,12 @@ const CONEXION = 'datos/conexion.json'
 const distintos = (a: Record<string, unknown>, b: Record<string, unknown>) =>
   Object.keys(a).filter((ruta) => comoTexto(a[ruta]) !== comoTexto(b[ruta])).sort()
 
-/** Lo que el teléfono asignó a mano, menos lo que el repo ya tiene. */
-const sinZonasDelRepo = (local: Guardado, remoto: Guardado): Guardado =>
-  ({ ...local, zonas: Object.fromEntries(Object.entries(local.zonas).filter(([e]) => !Object.hasOwn(remoto.zonas, e))) })
+/**
+ * Para la primera conexión: lo que el teléfono asignó a mano, menos lo que el repo ya tiene.
+ * Se une aunque uno de los dos venga de un respaldo: sin token no se pudo avisar qué días se perderían.
+ */
+const alEstrenar = (local: Guardado, remoto: Guardado): Guardado =>
+  ({ ...local, restaurado: remoto.restaurado, zonas: Object.fromEntries(Object.entries(local.zonas).filter(([e]) => !Object.hasOwn(remoto.zonas, e))) })
 
 async function intentar(almacen: Almacen, repo: Repo, estreno: boolean) {
   const lista = (await repo.listar('datos')).filter((a) => esArchivoDeDatos(a.ruta))
@@ -30,14 +33,15 @@ async function intentar(almacen: Almacen, repo: Repo, estreno: boolean) {
   // Se une con lo último guardado: lo que se marque durante la descarga también cuenta.
   const unido = await almacen.cambiar((local) => {
     antes = local
-    const juntos = unir(estreno ? sinZonasDelRepo(local, remoto) : local, remoto)
+    const juntos = unir(estreno ? alEstrenar(local, remoto) : local, remoto)
     return comoTexto(juntos) === comoTexto(local) ? local : juntos
   })
 
   const deseados = repartir(unido)
-  for (const ruta of Object.keys(remotos)) if (ruta.includes('/entrenamientos/')) deseados[ruta] ??= MES_VACIO
+  for (const ruta of Object.keys(remotos)) if (ruta !== EXPORTS) deseados[ruta] ??= sinDatos(ruta)
   const recibidos = distintos(repartir(unido), repartir(antes))
-  const subidos = distintos(deseados, remotos)
+  // Si la subida se corta antes del último, el repo sigue sin la fecha de restauración y el teléfono vuelve a ganar.
+  const subidos = distintos(deseados, remotos).sort((a, b) => Number(a === EXPORTS) - Number(b === EXPORTS))
   // De uno en uno: GitHub rechaza escrituras simultáneas en el mismo repo.
   for (const ruta of subidos) await repo.escribir(ruta, deseados[ruta], versiones[ruta] ?? null)
   return { subidos, recibidos }
