@@ -14,8 +14,10 @@ const MENSAJES: Record<Problema, string> = {
 }
 
 export class ErrorDeGitHub extends Error {
-  constructor(readonly problema: Problema, mensaje = MENSAJES[problema]) {
+  readonly problema: Problema
+  constructor(problema: Problema, mensaje = MENSAJES[problema]) {
     super(mensaje)
+    this.problema = problema
   }
 }
 
@@ -44,7 +46,7 @@ function aBase64(texto: string): string {
 export function crearRepo(token: string, pedir: typeof fetch = (...datos) => fetch(...datos)): Repo {
   async function llamar(ruta: string, opciones: RequestInit = {}, acepta = 'application/vnd.github+json', espera = ESPERA_MAXIMA): Promise<Response> {
     // Un texto con espacios o comillas no es un token y ni siquiera cabe en la petición.
-    if (!/^[\w-]+$/.test(token)) throw new ErrorDeGitHub('token')
+    if (!/^[\w.-]+$/.test(token)) throw new ErrorDeGitHub('token')
     let respuesta: Response
     try {
       respuesta = await pedir(`${BASE}/${ruta}`, {

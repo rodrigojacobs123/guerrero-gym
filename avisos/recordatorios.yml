@@ -1,0 +1,41 @@
+# Plantilla. Vive en el repo privado, en .github/workflows/recordatorios.yml, con COMMIT cambiado por un commit fijo del código público.
+name: Recordatorios
+on:
+  schedule:
+    # Arranca antes y espera a las 7:00, porque GitHub puede retrasarse.
+    - cron: '17 6 * * *'
+      timezone: America/Mexico_City
+    # Red de seguridad, por si GitHub pierde la primera. Nunca manda un segundo aviso.
+    - cron: '12 7 * * *'
+      timezone: America/Mexico_City
+  workflow_dispatch:
+    inputs:
+      prueba:
+        description: Mandar un aviso de prueba ahora
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: recordatorios
+  cancel-in-progress: false
+jobs:
+  avisar:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rodrigojacobs123/guerrero-gym
+          ref: COMMIT
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: avisos
+      - run: node avisos/avisar.ts ${{ inputs.prueba && '--prueba' || '' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LLAVE_PRIVADA_AVISOS: ${{ secrets.LLAVE_PRIVADA_AVISOS }}
