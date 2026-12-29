@@ -25,7 +25,7 @@ export function DetalleSemana({ semana, marcas, habitos, soloVer }: Props) {
     <section className="detalle" aria-label={titulo}>
       <h2>{titulo}</h2>
       {semana.estado === 'incumplida' && (
-        <p className="nota">Falló: {enLista.format(faltan.map((c) => `${c.id ? c.nombre : 'ejercicio'}, ${c.dias} de ${c.meta}`))}.</p>
+        <p className="nota">Falló: {enLista.format(faltan.map((c) => `${c.id ? c.nombre : 'ejercicio'} (${c.dias} de ${c.meta})`))}.</p>
       )}
       <ul>
         {cuentas.map(({ id, nombre, dias, meta }) => (

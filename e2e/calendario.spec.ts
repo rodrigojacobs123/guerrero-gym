@@ -61,7 +61,7 @@ test('tocar una semana dice qué se cumplió y qué falló', async ({ page }) =>
   await page.getByRole('button', { name: 'Semana del lunes 28 de diciembre, 5 de 5, Incumplida' }).click()
   const primera = page.getByRole('region', { name: 'Semana del lunes 28 de diciembre' })
   await expect(primera).toContainText('Leer3/4')
-  await expect(primera).toContainText('Falló: Leer, 3 de 4.')
+  await expect(primera).toContainText('Falló: Leer (3 de 4).')
   await expect(detalle).toHaveCount(0)
 })
 
