@@ -86,3 +86,12 @@ test('la cinemática vista puede bajar cuando la forma se ganó por error', asyn
   await a.fijarCinematicaVista(2)
   expect(await a.leerCinematicaVista()).toBe(2)
 })
+
+test('recuerda qué suscripción de avisos quedó confirmada', async () => {
+  const a = await abrirAlmacen('avisos')
+  expect(await a.leerAvisosActivos()).toBeNull()
+  await a.guardarAvisosActivos('https://web.push.apple.com/x')
+  expect(await (await abrirAlmacen('avisos')).leerAvisosActivos()).toBe('https://web.push.apple.com/x')
+  await a.guardarAvisosActivos(null)
+  expect(await a.leerAvisosActivos()).toBeNull()
+})

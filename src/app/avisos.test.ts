@@ -38,3 +38,9 @@ test('antes del inicio explica por qué no se puede marcar', () => {
   expect(textos(VACIO, '2026-12-27')).toEqual(['Empiezas el lunes 28 de diciembre. Ese día se activa el botón.'])
   expect(textos(VACIO, '2026-12-28')).toEqual([])
 })
+
+test('si los recordatorios se apagaron solos, lo dice y lleva a Ajustes', () => {
+  expect(calcularAvisos(calcularEstado(aDatos(VACIO), el('2027-01-05')), VACIO, true)).toEqual([
+    { texto: 'Tus recordatorios se desactivaron. Tócame para reactivarlos en Ajustes.', ir: 'ajustes' },
+  ])
+})

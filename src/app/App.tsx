@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AvisoVersion } from '../componentes/AvisoVersion'
 import { BarraInferior, type Pestana } from '../componentes/BarraInferior'
 import { Cinematica } from '../componentes/Cinematica'
@@ -13,21 +13,26 @@ import { Subir } from '../pantallas/Subir'
 import './App.css'
 import { formaVisible } from './cinematica'
 import { usarArte } from './usarArte'
+import { usarAvisos } from './usarAvisos'
 import { ContextoGuerrero, iniciarGuerrero, nivelesVisibles, type AppGuerrero } from './usarGuerrero'
 
 type Pantalla = Pestana | 'ajustes'
+
+/** Los recordatorios abren la app en la pantalla que toca. */
+const pantallaPedida = (): Pantalla => new URLSearchParams(location.search).get('ir') === 'subir' ? 'subir' : 'inicio'
 
 export function App() {
   const { app, error } = iniciarGuerrero()
   const [conGuia, setConGuia] = useState(faltaInstalar)
   if (conGuia) return <GuiaInstalar alSeguir={() => setConGuia(false)} />
   if (error) return <p className="falla" role="alert">{error}</p>
-  return app && <Principal app={app} />
+  return app && <Principal app={app} alInstalar={() => setConGuia(true)} />
 }
 
-function Principal({ app }: { app: AppGuerrero }) {
-  const [pantalla, setPantalla] = useState<Pantalla>('inicio')
+function Principal({ app, alInstalar }: { app: AppGuerrero; alInstalar: () => void }) {
+  const [pantalla, setPantalla] = useState(pantallaPedida)
   const arte = usarArte(app)
+  const avisos = usarAvisos(app)
   const [repetida, setRepetida] = useState<number | null>(null)
   // La nueva solo aparece en Inicio: no interrumpe a quien está subiendo su Excel.
   const forma = repetida ?? (pantalla === 'inicio' ? arte.pendiente : null)
@@ -35,6 +40,11 @@ function Principal({ app }: { app: AppGuerrero }) {
   const desde = anterior && arte.frenteDe(anterior)
   const hacia = forma && arte.frenteDe(forma)
   const enEscena = Boolean(desde && hacia)
+
+  // Se limpia la dirección: al recargar, la app abre en Inicio.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has('ir')) history.replaceState(null, '', location.pathname)
+  }, [])
 
   const cerrar = () => {
     setRepetida(null)
@@ -50,11 +60,11 @@ function Principal({ app }: { app: AppGuerrero }) {
       <main className="app" inert={enEscena}>
         {/* Inicio sigue montado detrás de las demás: volver a crear al guerrero tarda y gasta memoria. */}
         <div className="escritorio">
-          <Inicio activa={pantalla === 'inicio' && !enEscena} arte={arte} irA={setPantalla} />
+          <Inicio activa={pantalla === 'inicio' && !enEscena} arte={arte} recordatoriosCaidos={avisos.caidos} irA={setPantalla} />
           {pantalla === 'calendario' && <Calendario />}
           {pantalla === 'records' && <Records irASubir={() => setPantalla('subir')} />}
           {pantalla === 'subir' && <Subir irAAjustes={() => setPantalla('ajustes')} />}
-          {pantalla === 'ajustes' && <Ajustes arte={arte} alVerEvolucion={setRepetida} />}
+          {pantalla === 'ajustes' && <Ajustes arte={arte} alVerEvolucion={setRepetida} avisos={avisos} alInstalar={alInstalar} />}
         </div>
         {app.fallo && <p className="fallo" role="alert">{app.fallo}</p>}
         <AvisoVersion />

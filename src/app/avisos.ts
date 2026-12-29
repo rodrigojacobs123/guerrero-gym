@@ -7,10 +7,10 @@ import type { Estado } from '../reglas/estado'
 import { sumarDias } from '../reglas/fechas'
 import { fechaLarga } from './textos'
 
-export type Aviso = { texto: string; ir?: 'subir' }
+export type Aviso = { texto: string; ir?: 'subir' | 'ajustes' }
 
 /** Lo que conviene atender hoy, de lo más urgente a lo menos. */
-export function calcularAvisos(estado: Estado, guardado: Guardado): Aviso[] {
+export function calcularAvisos(estado: Estado, guardado: Guardado, recordatoriosCaidos = false): Aviso[] {
   const { marcas, historial } = aDatos(guardado)
   const avisos: Aviso[] = []
   if (estado.hoy < REGLAS.inicio)
@@ -36,5 +36,7 @@ export function calcularAvisos(estado: Estado, guardado: Guardado): Aviso[] {
       avisos.push({ texto: `Tu Excel trae ${tarde.length} entrenamientos sin marcar esta semana. Cuentan para tus récords, no para la semana.` })
     for (const fecha of aTiempo) avisos.push({ texto: `Tu Excel trae un entrenamiento del ${fechaLarga(fecha)}. Márcalo si fuiste al gym.` })
   }
+  if (recordatoriosCaidos)
+    avisos.push({ texto: 'Tus recordatorios se desactivaron. Tócame para reactivarlos en Ajustes.', ir: 'ajustes' })
   return avisos
 }

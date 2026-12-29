@@ -12,15 +12,15 @@ import { puedeDeshacer, puedeMarcar } from '../reglas/asistencia'
 import { lunesDe, sumarDias } from '../reglas/fechas'
 import './Inicio.css'
 
-type Props = { activa: boolean; arte: ArteDeFormas; irA: (pantalla: 'subir' | 'ajustes') => void }
+type Props = { activa: boolean; arte: ArteDeFormas; recordatoriosCaidos: boolean; irA: (pantalla: 'subir' | 'ajustes') => void }
 
-export function Inicio({ activa, arte, irA }: Props) {
+export function Inicio({ activa, arte, recordatoriosCaidos, irA }: Props) {
   const app = usarGuerrero()
   const { estado, guardado, hoy, marcar, marcarHoy, deshacer, sincro } = app
   const [destello, setDestello] = useState(0)
   const marcas = useMemo(() => aDatos(guardado).marcas, [guardado])
   const marcados = useMemo(() => new Set(marcas.map((m) => m.fecha)), [marcas])
-  const avisos = useMemo(() => calcularAvisos(estado, guardado), [estado, guardado])
+  const avisos = useMemo(() => calcularAvisos(estado, guardado, recordatoriosCaidos), [estado, guardado, recordatoriosCaidos])
   const niveles = useMemo(() => nivelesVisibles(estado), [estado])
   const ayer = sumarDias(hoy, -1)
   const { forma, puntos, siguienteUmbral, racha } = estado

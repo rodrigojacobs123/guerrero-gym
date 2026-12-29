@@ -12,6 +12,9 @@ export interface Almacen {
   guardarCinematicaVista(forma: number): Promise<void>
   /** También puede bajarla: una forma ganada por error y perdida al corregir no cuenta como vista. */
   fijarCinematicaVista(forma: number): Promise<void>
+  /** La dirección de avisos de este teléfono que quedó guardada en el repo, o null. */
+  leerAvisosActivos(): Promise<string | null>
+  guardarAvisosActivos(direccion: string | null): Promise<void>
   leerArte(ruta: string): Promise<{ sha: string; archivo: Blob } | null>
   /** Todo en una transacción: o quedan todos los archivos o ninguno. */
   guardarArte(archivos: { ruta: string; sha: string; archivo: Blob }[]): Promise<void>
@@ -19,7 +22,7 @@ export interface Almacen {
 
 interface Esquema extends DBSchema {
   // Comparten cajón para no tener que migrar la base de los teléfonos que ya la usan.
-  datos: { key: 'guardado' | 'cinematica'; value: Guardado | number }
+  datos: { key: 'guardado' | 'cinematica' | 'avisos'; value: Guardado | number | string }
   secreto: { key: 'token'; value: string }
   arte: { key: string; value: { sha: string; tipo: string; bytes: ArrayBuffer } }
 }
@@ -75,6 +78,11 @@ export async function abrirAlmacen(nombre = 'guerrero'): Promise<Almacen> {
       await tx.done
     }),
     fijarCinematicaVista: (forma) => usar(async (bd) => void await bd.put('datos', forma, 'cinematica')),
+    leerAvisosActivos: () => usar(async (bd) => (await bd.get('datos', 'avisos') as string | undefined) ?? null),
+    guardarAvisosActivos: (direccion) => usar(async (bd) => {
+      if (direccion === null) await bd.delete('datos', 'avisos')
+      else await bd.put('datos', direccion, 'avisos')
+    }),
     leerArte: (ruta) => usar(async (bd) => {
       const guardado = await bd.get('arte', ruta)
       return guardado ? { sha: guardado.sha, archivo: new Blob([guardado.bytes], { type: guardado.tipo }) } : null
