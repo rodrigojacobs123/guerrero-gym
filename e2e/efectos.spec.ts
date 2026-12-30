@@ -211,7 +211,7 @@ test('con movimiento reducido el aura va más lenta', async ({ page }) => {
 test('el aura no destiñe el cuerpo', async ({ page }) => {
   await abrir(page)
   await congelar(page)
-  const PIERNA: Caja = [0.38, 0.6, 0.42, 0.8]
+  const PIERNA: Caja = [0.395, 0.66, 0.42, 0.79]
   const conAura = async (intensidad: number) => {
     await page.evaluate((i) => {
       window.guerrero!.fijarMovimientoReducido(true) // sin partículas encima

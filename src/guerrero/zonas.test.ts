@@ -7,7 +7,7 @@ import type { DatosZonas, Niveles, Rejilla } from './tipos'
 // El maniquí se dibuja con: .venv/bin/python -m arte.prueba privado/arte/prueba
 // Si el arte real está en esta computadora, pasa por las mismas pruebas.
 const RAIZ = 'privado/arte'
-const artes = ['prueba', ...readdirSync(RAIZ).flatMap((n) => [n, `${n}/espalda`])
+const artes = ['prueba', 'prueba/espalda', ...readdirSync(RAIZ).flatMap((n) => [n, `${n}/espalda`])
   .filter((n) => n.startsWith('forma') && existsSync(`${RAIZ}/${n}/final/zonas.json`))]
 
 function volteados({ indices }: Rejilla, p: Float32Array): number {
@@ -36,9 +36,12 @@ describe.each(artes)('zonas de %s', (nombre) => {
 
   test('tiene las zonas de su vista', () => {
     const espalda = nombre.endsWith('/espalda')
-    expect([...zonas].sort()).toEqual(espalda
-      ? ['antebrazo', 'espalda', 'hombros', 'trapecio', 'triceps']
-      : ['antebrazo', 'biceps', 'espalda', 'hombros', 'pecho', 'trapecio', 'triceps'])
+    // Las formas que aún llevan pantalón largo no tienen piernas que crezcan.
+    const conPiernas = nombre.startsWith('prueba') || existsSync(`${RAIZ}/${nombre}/piernas.json`)
+    expect([...zonas].sort()).toEqual([
+      'antebrazo', ...(espalda ? [] : ['biceps']), 'espalda', 'hombros', ...(espalda ? [] : ['pecho']),
+      ...(conPiernas ? ['piernas'] : []), 'trapecio', 'triceps',
+    ])
   })
 
   test.each(zonas)('%s sola no marca a las demás', (sola) => {

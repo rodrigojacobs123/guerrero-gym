@@ -10,9 +10,9 @@ const abrir = async (page: Parameters<typeof abrirApp>[0], datos = mesInventado(
   await page.getByRole('button', { name: 'Récords' }).click()
 }
 
-test('muestra las 7 zonas con nivel, mejora y ejercicios con base', async ({ page }) => {
+test('muestra las 8 zonas con nivel, mejora y ejercicios con base', async ({ page }) => {
   await abrir(page)
-  for (const zona of ['Pecho', 'Espalda', 'Hombros', 'Bíceps', 'Tríceps', 'Antebrazo', 'Trapecio'])
+  for (const zona of ['Pecho', 'Espalda', 'Hombros', 'Bíceps', 'Tríceps', 'Antebrazo', 'Trapecio', 'Piernas'])
     await expect(page.getByRole('button', { name: new RegExp(`^${zona}, nivel \\d de 5`) })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Pecho/ })).toContainText('12.5 %')
   await expect(page.getByText('Así crece tu guerrero. Toca una zona para ver su avance.')).toBeVisible()

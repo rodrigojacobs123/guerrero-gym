@@ -38,15 +38,26 @@ def _tramo(d, a, b, grosor, color):
             d.ellipse([*_punto(x - r, y - r), *_punto(x + r, y + r)], fill=tono)
 
 
+# Media pierna medida desde su eje: altura, mitad del ancho delgada y musculosa.
+PIERNA = [(740, 54, 54), (850, 46, 58), (960, 40, 56), (1080, 33, 38), (1200, 36, 52), (1320, 28, 34), (1400, 26, 26)]
+ALTURA_PANTALON = 960
+
+
+def _eje(y):
+    return 58 + 72 * (y - 740) / 660
+
+
 def dibujar(musculo: float, ojos_abiertos=True, con_pelo=True, de_espaldas=False) -> Image.Image:
     v = lambda delgado, fuerte: delgado + (fuerte - delgado) * musculo
     imagen = Image.new("RGBA", (ANCHO * S, ALTO * S), (0, 0, 0, 0))
     d = ImageDraw.Draw(imagen)
 
-    for lado in (-1, 1):  # piernas y pies: iguales en todas las versiones
-        _elipse(d, CENTRO + lado * 135, 1418, 58, 26, TELA)
-        _poligono(d, [(CENTRO + lado * 4, 740), (CENTRO + lado * 112, 740), (CENTRO + lado * 172, 1400),
-                      (CENTRO + lado * 88, 1400)], TELA)
+    for lado in (-1, 1):  # pies fijos; muslo y pantorrilla crecen
+        _elipse(d, CENTRO + lado * 135, 1418, 58, 26, PIEL)
+        for hasta, color in ((1400, PIEL if lado < 0 else SOMBRA), (ALTURA_PANTALON, TELA)):
+            tramo = [(y, v(a, b)) for y, a, b in PIERNA if y <= hasta]
+            _poligono(d, [(CENTRO + lado * (_eje(y) - m), y) for y, m in tramo]
+                      + [(CENTRO + lado * (_eje(y) + m), y) for y, m in reversed(tramo)], color)
 
     cuello, hombro, dorsal = v(38, 52), v(158, 182), v(140, 184)
     _poligono(d, [(CENTRO - cuello, 270), (CENTRO + cuello, 270), (CENTRO + hombro, v(362, 346)),
@@ -131,9 +142,12 @@ def zonas_de_prueba() -> dict:
             contorno.append(((x + orilla * 28, y - orilla * 5), (x + orilla * 37, y - orilla * 7)))
         contorno.append(((311 + orilla * 33, 770), (311 + orilla * 33, 770)))
     contorno.append(((318, 832), (318, 832)))
+    for y, delgada, fuerte in PIERNA:
+        for orilla in (-1, 1):
+            contorno.append(((_eje(y) + orilla * delgada, y), (_eje(y) + orilla * fuerte, y)))
     return {
         "cabeza": [*_n(416, 54), *_n(608, 284)],
-        "fijas": [[*_n(410, 50), *_n(614, 266)], [*_n(330, 780), *_n(694, 1450)]],
+        "fijas": [[*_n(410, 50), *_n(614, 266)], [*_n(455, 545), *_n(569, 770)], [*_n(330, 1400), *_n(694, 1450)]],
         "zonas": {
             "trapecio": _espejo([(66, 304), (100, 288), (138, 316), (132, 345), (96, 372), (58, 352)]),
             "hombros": _espejo([(146, 318), (200, 306), (276, 340), (278, 425), (204, 472), (146, 452)]),
@@ -142,6 +156,7 @@ def zonas_de_prueba() -> dict:
             "triceps": _espejo([(208, 478), (282, 432), (352, 556), (288, 600)]),
             "biceps": _espejo([(200, 482), (280, 604), (226, 632), (164, 508)]),
             "antebrazo": _espejo([(236, 648), (352, 590), (376, 740), (268, 760)]),
+            "piernas": _espejo([(24, 840), (118, 840), (134, 960), (150, 1200), (146, 1330), (100, 1330), (62, 1080), (36, 960)]),
         },
         "pares": [
             {"de": _exacto(CENTRO + lado * a[0], a[1]), "a": _exacto(CENTRO + lado * b[0], b[1])}

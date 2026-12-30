@@ -28,14 +28,14 @@ test('el deslizador cambia el nivel del guerrero', async ({ page }) => {
   await expect(page.getByText('3 de 5')).toBeVisible()
 })
 
-test('"Ver crecer" lleva las 7 zonas de 0 a 5', async ({ page }) => {
+test('"Ver crecer" lleva las 8 zonas de 0 a 5', async ({ page }) => {
   await abrir(page)
   await page.getByRole('button', { name: 'Ver crecer' }).click()
   await page.waitForTimeout(500)
   expect(await page.evaluate(() => window.guerrero!.nivelesActuales().hombros)).toBeLessThan(2.5)
   await expect
     .poll(() => page.evaluate(() => window.guerrero!.nivelesActuales()), { timeout: 12_000 })
-    .toEqual({ pecho: 5, espalda: 5, hombros: 5, biceps: 5, triceps: 5, antebrazo: 5, trapecio: 5 })
+    .toEqual({ pecho: 5, espalda: 5, hombros: 5, biceps: 5, triceps: 5, antebrazo: 5, trapecio: 5, piernas: 5 })
   await expect(page.getByLabel('Nivel')).toHaveValue('5')
 })
 

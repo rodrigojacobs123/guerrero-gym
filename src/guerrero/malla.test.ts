@@ -121,3 +121,9 @@ test('una parte bloqueada no cambia aunque crezca la zona vecina', () => {
   expect(m.mezcla[dentro]).toBe(0)
   expect(m.mezcla[vertice(0.35, 0.45)]).toBeCloseTo(1)
 })
+
+test('un arte sin piernas marcadas se queda igual aunque ya tengan nivel', () => {
+  const [sin, con] = [calcularMezcla(rejilla, DATOS, {}), calcularMezcla(rejilla, DATOS, { piernas: 5 })]
+  expect([...con.posiciones]).toEqual([...sin.posiciones])
+  expect(Math.max(...con.mezcla)).toBe(0)
+})
