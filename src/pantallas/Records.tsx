@@ -17,11 +17,17 @@ export function Records({ irASubir }: { irASubir?: () => void }) {
   const [abierta, setAbierta] = useState<Zona | null>(null)
   const sesiones = useMemo(() => agruparSesiones(seriesDe(guardado.historial)), [guardado.historial])
 
-  if (!sesiones.length) return (
-    <section className="pantalla records">
-      <h1>Récords</h1>
+  const sinExcel = (
+    <>
       <p>Aquí verás cómo avanza cada ejercicio y cada zona. {irASubir ? 'Sube tu Excel de MacroFactor para empezar.' : 'Adelanta una semana para empezar.'}</p>
       {irASubir && <button type="button" className="principal" onClick={irASubir}>Subir mi primer Excel</button>}
+    </>
+  )
+  // Las piernas también crecen con cardio: ese avance se ve aunque no haya Excel.
+  if (!sesiones.length && !estado.zonas.piernas.diasActivos) return (
+    <section className="pantalla records">
+      <h1>Récords</h1>
+      {sinExcel}
     </section>
   )
 
@@ -36,7 +42,7 @@ export function Records({ irASubir }: { irASubir?: () => void }) {
             alTocar={() => setAbierta(abierta === zona ? null : zona)} />
         ))}
       </ul>
-      <PorEjercicio sesiones={sesiones} records={estado.records} />
+      {sesiones.length ? <PorEjercicio sesiones={sesiones} records={estado.records} /> : sinExcel}
     </section>
   )
 }
@@ -44,8 +50,8 @@ export function Records({ irASubir }: { irASubir?: () => void }) {
 type PropsZona = { zona: Zona; musculo: Estado['zonas'][Zona]; abierta: boolean; alTocar: () => void }
 
 function FilaZona({ zona, musculo, abierta, alTocar }: PropsZona) {
-  const { nivelGanado, nivelVisible, mejora, ejercicios } = musculo
-  const avance = mejora !== null ? porcentaje(mejora) : ejercicios.length ? 'Sin base' : 'Sin datos'
+  const { nivelGanado, nivelVisible, mejora, ejercicios, diasActivos } = musculo
+  const avance = mejora !== null ? porcentaje(mejora) : diasActivos !== null ? plural(diasActivos, 'día', 'días') : ejercicios.length ? 'Sin base' : 'Sin datos'
   return (
     <li>
       <button type="button" aria-expanded={abierta} aria-label={`${NOMBRE_ZONA[zona]}, nivel ${nivelVisible} de ${NIVELES}, ${avance}`} onClick={alTocar}>
@@ -68,15 +74,30 @@ const lineasDeNivel = (mejora: number): Linea[] => [0, ...REGLAS.mejorasPorNivel
   .filter((_, nivel, todas) => nivel < 2 || mejora >= todas[nivel - 1].valor)
   .concat(mejora > REGLAS.mejorasPorNivel.at(-1)! ? [{ valor: mejora, texto: '' }] : [])
 
+/** Cuántos días lleva y cuántos faltan para el siguiente nivel. */
+function avancePorDias(dias: number): string {
+  const nivel = REGLAS.diasPorNivelPiernas.findIndex((minimo) => dias < minimo)
+  const lleva = `${plural(dias, 'día', 'días')} de cardio o deporte.`
+  if (nivel < 0) return `${lleva} Ya tienes el nivel más alto.`
+  const faltan = REGLAS.diasPorNivelPiernas[nivel] - dias
+  return `${lleva} ${faltan === 1 ? 'Falta' : 'Faltan'} ${faltan} para el nivel ${nivel + 1}.`
+}
+
 function DetalleZona({ zona, musculo }: Pick<PropsZona, 'zona' | 'musculo'>) {
-  const { nivelGanado, nivelVisible, mejora, historia, ejercicios, repsAltas } = musculo
+  const { nivelGanado, nivelVisible, mejora, historia, ejercicios, repsAltas, diasActivos } = musculo
   const conBase = ejercicios.filter((e) => e.mejora !== null).length
   const resta = nivelGanado - nivelVisible
   return (
     <div className="detalle">
+      {diasActivos !== null && (
+        <>
+          <p>{avancePorDias(diasActivos)}</p>
+          <p className="tenue">También crecen con tus ejercicios de pierna. Cuenta el que te dé más nivel.</p>
+        </>
+      )}
       {ejercicios.length > 0
         ? <p>{conBase} de {ejercicios.length === 1 ? '1 ejercicio ya tiene base' : `${ejercicios.length} ejercicios ya tienen base`}</p>
-        : <p>Todavía no hay ejercicios con peso para esta zona.</p>}
+        : diasActivos === null && <p>Todavía no hay ejercicios con peso para esta zona.</p>}
       {mejora === null && ejercicios.length > 0 && <p className="tenue">La base se fija con tus primeras {REGLAS.sesionesParaBase} sesiones de cada ejercicio. Lo que mejores después sube el nivel.</p>}
       {resta > 0 && <p>Ganaste el nivel {nivelGanado}. Las semanas incumplidas le restan {resta}; cada semana cumplida recupera 1.</p>}
       {repsAltas && <p className="nota">Tus últimas series pasaron de {REGLAS.repsMaximas1RM} reps: así no se puede estimar tu 1RM ni subir de nivel.</p>}

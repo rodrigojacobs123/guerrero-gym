@@ -44,7 +44,7 @@ test('un ejercicio desconocido pide su zona antes de guardar', async ({ page }) 
   const guardar = page.getByRole('button', { name: 'Guardar cambios' })
   await expect(guardar).toBeDisabled()
   const zona = page.getByLabel('Curl inventado')
-  await expect(zona.getByRole('option', { name: 'Pierna, abdomen u otro (sin zona)' })).toBeAttached()
+  await expect(zona.getByRole('option', { name: 'Abdomen u otro (sin zona)' })).toBeAttached()
   await zona.selectOption('Bíceps')
   await guardar.click()
   await expect(page.getByRole('heading', { name: 'Guardado' })).toBeVisible()
@@ -172,4 +172,14 @@ test('si el teléfono no puede guardar, lo dice y no finge que guardó', async (
   await expect(page.getByRole('alert')).toContainText('No pude guardar ese cambio')
   await expect(page.getByRole('heading', { name: 'Guardado' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled()
+})
+
+test('un ejercicio de pierna se asigna a Piernas y sube su nivel', async ({ page }) => {
+  await abrirSubir(page)
+  const pierna = (fecha: string, peso: number): Dia => [fecha, peso, 8, 'Sentadilla inventada']
+  await elegir(page, await archivo('uno.xlsx', '2027-01-10T20:00:00',
+    pierna('2026-12-20', 60), pierna('2026-12-22', 60), pierna('2026-12-24', 60), pierna('2027-01-05', 70)))
+  await page.getByLabel('Sentadilla inventada').selectOption('Piernas')
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(page.getByText('Piernas sube de nivel 0 a 1')).toBeVisible()
 })

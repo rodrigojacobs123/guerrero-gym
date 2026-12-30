@@ -30,10 +30,10 @@ test('llega a cada forma en la semana que dicen los umbrales', () => {
   expect(hastaForma(s, 7)).toBe(s)
 })
 
-test('las 7 zonas crecen al cumplir, sin saltos, hasta el nivel 5', () => {
-  const antes = niveles(cumplir(AL_EMPEZAR, 3))
-  expect(antes).toEqual(ZONAS.map(() => 1))
-  expect(niveles(cumplir(AL_EMPEZAR, 18))).toEqual(ZONAS.map(() => 5))
+test('las 7 zonas de pesas crecen al cumplir, sin saltos, hasta el nivel 5', () => {
+  const dePesas = (s: Simulada) => ZONAS.filter((z) => z !== 'piernas').map((z) => estado(s).zonas[z].nivelVisible)
+  expect(dePesas(cumplir(AL_EMPEZAR, 3))).toEqual(Array(7).fill(1))
+  expect(dePesas(cumplir(AL_EMPEZAR, 18))).toEqual(Array(7).fill(5))
   expect(estado(cumplir(AL_EMPEZAR, 3)).records.length).toBeGreaterThan(0)
 })
 
@@ -56,4 +56,12 @@ test('un año completo se calcula sin que se sienta', () => {
   const s = hastaForma(AL_EMPEZAR, 6)
   estado(s)
   expect(performance.now() - inicio).toBeLessThan(1500)
+})
+
+test('cada semana cumplida lleva 2 días de cardio: las piernas crecen durante el año', () => {
+  const piernas = (semanas: number) => estado(cumplir(AL_EMPEZAR, semanas)).zonas.piernas
+  expect(piernas(3)).toMatchObject({ diasActivos: 6, nivelVisible: 0 })
+  expect(piernas(4)).toMatchObject({ diasActivos: 8, nivelVisible: 1 })
+  expect(piernas(48)).toMatchObject({ diasActivos: 96, nivelVisible: 5 })
+  expect(estado(avanzar(AL_EMPEZAR, 'incumplida')).zonas.piernas.diasActivos).toBe(0)
 })

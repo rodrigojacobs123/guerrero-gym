@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { abrirApp, enMexico } from './app'
+import { marcar } from '../src/datos/acciones.ts'
+import { VACIO, type Guardado } from '../src/datos/tipos.ts'
+import { sumarDias } from '../src/reglas/fechas.ts'
 import { mesInventado } from './datos'
 
 const abrir = async (page: Parameters<typeof abrirApp>[0], datos = mesInventado()) => {
@@ -50,4 +53,24 @@ test('sin Excel, invita a subirlo', async ({ page }) => {
   await page.getByRole('button', { name: 'Récords' }).click()
   await page.getByRole('button', { name: 'Subir mi primer Excel' }).click()
   await expect(page.getByRole('heading', { name: 'Subir Excel' })).toBeVisible()
+})
+
+const conCardio = (dias: number, g: Guardado = VACIO) => Array.from({ length: dias }, (_, i) => sumarDias('2026-12-28', i))
+  .reduce((previo, fecha) => marcar(previo, fecha, enMexico(fecha), 'cardio'), g)
+
+test('con cardio y sin Excel ya se ve el avance de las piernas', async ({ page }) => {
+  await abrirApp(page, { ahora: enMexico('2027-01-10'), datos: conCardio(12) })
+  await page.getByRole('button', { name: 'Récords' }).click()
+  await page.getByRole('button', { name: 'Piernas, nivel 1 de 5, 12 días' }).click()
+  await expect(page.getByText('12 días de cardio o deporte. Faltan 8 para el nivel 2.')).toBeVisible()
+  await expect(page.getByText('También crecen con tus ejercicios de pierna. Cuenta el que te dé más nivel.')).toBeVisible()
+  await page.getByRole('button', { name: 'Subir mi primer Excel' }).click()
+  await expect(page.getByRole('heading', { name: 'Subir Excel' })).toBeVisible()
+})
+
+test('sin cardio, Piernas dice cuánto falta y no habla de pesas', async ({ page }) => {
+  await abrir(page)
+  await page.getByRole('button', { name: 'Piernas, nivel 0 de 5, 0 días' }).click()
+  await expect(page.getByText('0 días de cardio o deporte. Faltan 8 para el nivel 1.')).toBeVisible()
+  await expect(page.getByText('Todavía no hay ejercicios con peso para esta zona.')).toHaveCount(0)
 })
