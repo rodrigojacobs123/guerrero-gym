@@ -63,16 +63,16 @@ def dorar(imagen: Image.Image, zonas) -> Image.Image:
     return Image.fromarray(np.dstack([color, datos[..., 3]]).round().astype(np.uint8), "RGBA")
 
 
-def filo_dorado(imagen: Image.Image, zonas) -> Image.Image:
-    """Pinta la luz dorada que las formas 4 a 6 reciben por la derecha. Se adelgaza donde la orilla voltea."""
+def filo_dorado(imagen: Image.Image, zonas, hacia: int = 1) -> Image.Image:
+    """Pinta la luz dorada de las formas 4 a 6: por la derecha (1) o, de espaldas, por la izquierda (-1). Se adelgaza donde la orilla voltea."""
     if not zonas:
         return imagen
     datos = np.asarray(imagen.convert("RGBA"), np.float32)
     cuerpo = datos[..., 3] / 255
 
     def hueco(pasos: int) -> np.ndarray:
-        """Qué tan vacío está el dibujo unos píxeles hacia la luz: a la derecha y un poco arriba."""
-        mapa = np.float32([[1, 0, -pasos], [0, 1, pasos / 4]])
+        """Qué tan vacío está el dibujo unos píxeles hacia la luz: a un lado y un poco arriba."""
+        mapa = np.float32([[1, 0, -hacia * pasos], [0, 1, pasos / 4]])
         return 1 - cv2.warpAffine(cuerpo, mapa, imagen.size, flags=cv2.INTER_LINEAR)
 
     # Cerca de la orilla sí, pero sin tapar la línea negra del contorno.
@@ -129,7 +129,7 @@ def armar(carpeta: Path, privado: Path = RAIZ / "privado") -> dict[str, float]:
             # Sin pelo la cabeza sí cambia: se alinea con las demás zonas fijas.
             torso, parecidos[nombre] = alinear(base, _abrir(ruta), fijas[1:] if nombre == "sin_pelo" else fijas)
         nuevas = dorar(musculosas if nombre == "musculoso" else delgadas, marcas.get("dorado", []))
-        nuevas = filo_dorado(nuevas, marcas.get("filo", []))
+        nuevas = filo_dorado(nuevas, marcas.get("filo", []), marcas.get("luz", 1))
         vestida = vestir(torso, nuevas, marcas["region"], marcas.get("encima", []), marcas.get("desfase", (0, 0)))
         for pieza in marcas.get("piezas", []):
             vestida = Image.alpha_composite(vestida, ajustar(torso, pieza))

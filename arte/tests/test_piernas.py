@@ -148,3 +148,11 @@ def test_el_filo_dorado_va_solo_en_la_orilla_derecha():
     assert np.array_equal(r[1100, 400:480], antes[1100, 400:480])  # ni el centro ni la izquierda
     assert np.array_equal(r[950], antes[950])  # fuera de la zona no
     assert np.array_equal(r[..., 3], antes[..., 3])
+
+
+def test_de_espaldas_el_filo_dorado_va_a_la_izquierda():
+    imagen = Image.new("RGBA", (1024, 1536))
+    ImageDraw.Draw(imagen).rectangle((400, 900, 500, 1200), fill=(230, 170, 130, 255))
+    r = datos(filo_dorado(imagen, [[[300, 1000], [600, 1000], [600, 1300], [300, 1300]]], hacia=-1)).astype(int)
+    assert r[1100, 404, 2] < 90
+    assert np.array_equal(r[1100, 420:501], datos(imagen)[1100, 420:501])
