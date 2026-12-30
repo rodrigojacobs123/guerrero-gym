@@ -9,6 +9,7 @@ import type { Decision } from '../excel/fusionar'
 import type { Carga } from '../excel/leer'
 import { REGLAS } from '../reglas/config'
 import { compararEstados, type Cambios, type Estado } from '../reglas/estado'
+import { sugerirZona } from '../reglas/sugerirZona'
 import type { Fecha, Zona } from '../reglas/tipos'
 import './Subir.css'
 
@@ -100,13 +101,18 @@ type PropsRevisar = {
 
 function Revisar({ cargas, errores, alConectar, alCancelar, alGuardar }: PropsRevisar) {
   const { guardado, estado, aplicar } = usarGuerrero()
-  const [zonas, setZonas] = useState<Record<string, Zona | null>>({})
+  const [corregidas, setCorregidas] = useState<Record<string, Zona | null>>({})
   const [decisiones, setDecisiones] = useState<Record<Fecha, Decision['accion']>>({})
   const [guardando, setGuardando] = useState(false)
   const [aMano, setAMano] = useState(!alConectar)
   const { nuevos, cambiados, ausentes, sinZona } = useMemo(() => prepararCarga(guardado, cargas), [guardado, cargas])
   const nada = !nuevos.length && !cambiados.length && !ausentes.length && !sinZona.length
-  const faltan = sinZona.filter((e) => zonas[e] === undefined).length + ausentes.filter((f) => !decisiones[f]).length
+  const zonas = Object.fromEntries(sinZona.flatMap((e) => {
+    const zona = Object.hasOwn(corregidas, e) ? corregidas[e] : sugerirZona(e)
+    return zona === undefined ? [] : [[e, zona]]
+  }))
+  const esSugerida = (e: string) => !Object.hasOwn(corregidas, e) && Object.hasOwn(zonas, e)
+  const faltan = sinZona.filter((e) => !Object.hasOwn(zonas, e)).length + ausentes.filter((f) => !decisiones[f]).length
 
   const guardar = async () => {
     setGuardando(true)
@@ -158,8 +164,8 @@ function Revisar({ cargas, errores, alConectar, alCancelar, alGuardar }: PropsRe
       {sinZona.length > 0 && aMano && (
         <>
           <h2>¿Qué trabajan estos ejercicios?</h2>
-          <p className="tenue">No están en tu tabla. Puedes corregirlo después en Ajustes.</p>
-          {sinZona.map((e) => <ElegirZona key={e} ejercicio={e} valor={zonas[e]} alElegir={(z) => setZonas((previas) => ({ ...previas, [e]: z }))} />)}
+          <p className="tenue">No están en tu tabla. {sinZona.some(esSugerida) && 'Revisa los sugeridos antes de guardar. '}Puedes corregirlo después en Ajustes.</p>
+          {sinZona.map((e) => <ElegirZona key={e} ejercicio={e} valor={zonas[e]} sugerida={esSugerida(e)} alElegir={(z) => setCorregidas((previas) => ({ ...previas, [e]: z }))} />)}
         </>
       )}
 

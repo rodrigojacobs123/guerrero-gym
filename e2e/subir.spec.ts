@@ -40,14 +40,40 @@ test('cargar muestra récords y niveles; repetir el archivo no cambia nada', asy
 
 test('un ejercicio desconocido pide su zona antes de guardar', async ({ page }) => {
   await abrirSubir(page)
-  await elegir(page, await archivo('uno.xlsx', '2027-01-10T20:00:00', ['2027-01-05', 20, 8, 'Curl inventado']))
+  await elegir(page, await archivo('uno.xlsx', '2027-01-10T20:00:00', ['2027-01-05', 20, 8, 'Movimiento inventado']))
   const guardar = page.getByRole('button', { name: 'Guardar cambios' })
   await expect(guardar).toBeDisabled()
-  const zona = page.getByLabel('Curl inventado')
+  await expect(page.getByText('Sugerido por su nombre')).toHaveCount(0)
+  const zona = page.getByLabel('Movimiento inventado')
   await expect(zona.getByRole('option', { name: 'Abdomen u otro (sin zona)' })).toBeAttached()
   await zona.selectOption('Bíceps')
   await guardar.click()
   await expect(page.getByRole('heading', { name: 'Guardado' })).toBeVisible()
+})
+
+test('si el nombre delata el músculo lo sugiere, y se puede aceptar o corregir', async ({ page }) => {
+  await abrirSubir(page)
+  await elegir(page, await archivo('uno.xlsx', '2027-01-10T20:00:00',
+    ['2027-01-05', 60, 8, 'Sentadilla inventada'], ['2027-01-05', 20, 8, 'Curl inventado'], ['2027-01-05', 10, 8, 'Movimiento inventado']))
+  const sugeridos = page.getByText('Sugerido por su nombre')
+  await expect(page.getByLabel('Sentadilla inventada')).toHaveValue('piernas')
+  await expect(page.getByLabel('Curl inventado')).toHaveValue('biceps')
+  await expect(sugeridos).toHaveCount(2)
+  await expect(page.getByText('Te falta responder 1.')).toBeVisible()
+
+  await page.getByLabel('Curl inventado').selectOption('Antebrazo')
+  await expect(sugeridos).toHaveCount(1)
+  await page.getByLabel('Movimiento inventado').selectOption('Abdomen u otro (sin zona)')
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(page.getByRole('heading', { name: 'Guardado' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Inicio' }).click()
+  await page.getByRole('button', { name: 'Ajustes' }).click()
+  await page.getByText(/^Zonas de tus/).click()
+  await expect(page.getByLabel('Sentadilla inventada')).toHaveValue('piernas')
+  await expect(page.getByLabel('Curl inventado')).toHaveValue('antebrazo')
+  await expect(page.getByLabel('Movimiento inventado')).toHaveValue('ninguna')
+  await expect(page.getByText('Sugerido por su nombre')).toHaveCount(0)
 })
 
 test('un día que ya no aparece pregunta qué hacer, y no vuelve a preguntar', async ({ page }) => {
