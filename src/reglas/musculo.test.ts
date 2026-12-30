@@ -3,11 +3,11 @@ import { serie } from './ayudas-pruebas.ts'
 import { sumarDias } from './fechas.ts'
 import { calcularMusculo } from './musculo.ts'
 import { agruparSesiones } from './records.ts'
-import type { Fecha, Sesion, TablaZonas } from './tipos.ts'
+import { ZONAS, type Actividad, type Fecha, type Marca, type Sesion, type TablaZonas } from './tipos.ts'
 
 const tabla: TablaZonas = {
   A: { zona: 'pecho' }, B: { zona: 'pecho' }, C: { zona: 'pecho' }, D: { zona: 'pecho' },
-  Barra: { zona: 'espalda', soloRecords: true }, Pierna: { zona: null },
+  Barra: { zona: 'espalda', soloRecords: true }, Abdomen: { zona: null }, Sentadilla: { zona: 'piernas' },
 }
 // Una sola rep: el 1RM es el peso.
 const sesion = (ejercicio: string, fecha: Fecha, rm: number): Sesion => agruparSesiones([serie(fecha, rm, 1, { ejercicio })])[0]
@@ -52,4 +52,41 @@ test('muestra cuántas sesiones lleva cada ejercicio', () => {
   expect(pecho(sesiones('A', [100, 100, 100, 112]), sesiones('B', [50])).ejercicios).toEqual([
     { ejercicio: 'A', sesiones: 4, mejora: expect.closeTo(0.12, 10) }, { ejercicio: 'B', sesiones: 1, mejora: null },
   ])
+})
+
+const marca = (fecha: Fecha, actividades?: Actividad[]): Marca => ({ fecha, creadaEl: fecha, origen: 'boton', actividades })
+const conCardio = (dias: number, desde = '2026-12-28') => Array.from({ length: dias }, (_, i) => marca(sumarDias(desde, i), ['cardio']))
+const piernas = (marcas: Marca[], lista: Sesion[] = []) => calcularMusculo(lista, tabla, marcas).piernas
+
+test.each([[0, 0], [7, 0], [8, 1], [19, 1], [20, 2], [40, 3], [65, 4], [94, 4], [95, 5], [200, 5]])(
+  '%i días de cardio dan el nivel %i de piernas', (dias, nivel) => {
+    expect(piernas(conCardio(dias))).toMatchObject({ nivelGanado: nivel, diasActivos: dias, mejora: null })
+  })
+
+test('gym y cardio el mismo día es un día; solo gym no cuenta; otro deporte sí', () => {
+  expect(piernas([marca('2027-01-04', ['gym', 'cardio', 'deporte'])]).diasActivos).toBe(1)
+  expect(piernas([marca('2027-01-04', ['gym'])]).diasActivos).toBe(0)
+  expect(piernas([marca('2027-01-04', ['deporte'])]).diasActivos).toBe(1)
+})
+
+test('una marca sin actividad guardada es de gym y no cuenta para piernas', () => {
+  expect(piernas([marca('2026-12-28')]).diasActivos).toBe(0)
+})
+
+test('el cardio cuenta desde el 28 de diciembre, no antes', () => {
+  expect(piernas(conCardio(3, '2026-12-26')).diasActivos).toBe(1)
+})
+
+test('las piernas toman el nivel mayor entre cardio y pesas', () => {
+  expect(piernas(conCardio(20), sesiones('Sentadilla', [100, 100, 100, 103])).nivelGanado).toBe(2)
+  expect(piernas(conCardio(3), sesiones('Sentadilla', [100, 100, 100, 112]))).toMatchObject({ nivelGanado: 3, diasActivos: 3 })
+})
+
+test('el cardio no cambia ninguna otra zona', () => {
+  const lista = sesiones('A', [100, 100, 100, 112])
+  const [sin, con] = [calcularMusculo(lista, tabla), calcularMusculo(lista, tabla, conCardio(95))]
+  for (const zona of ZONAS.filter((z) => z !== 'piernas')) {
+    expect(con[zona], zona).toEqual(sin[zona])
+    expect(con[zona].diasActivos, zona).toBeNull()
+  }
 })

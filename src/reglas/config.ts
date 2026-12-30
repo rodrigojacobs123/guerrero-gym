@@ -15,6 +15,8 @@ export const REGLAS = {
   toleranciaPesoKg: 0.1,
   /** Mejora del 1RM estimado que pide cada nivel de músculo, del 1 al 5. */
   mejorasPorNivel: [0.03, 0.07, 0.12, 0.18, 0.25],
+  /** Días con cardio u otro deporte que pide cada nivel de piernas, del 1 al 5. */
+  diasPorNivelPiernas: [8, 20, 40, 65, 95],
   /** Cuántos ejercicios, los que más mejoran, se promedian por zona. */
   ejerciciosPorZona: 3,
   /** Sesiones que fijan la base de músculo de un ejercicio. */

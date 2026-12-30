@@ -15,7 +15,7 @@ import { ZONAS, type Marca, type RecordPersonal, type TablaZonas, type Zona } fr
 
 const PRIVADO = fileURLToPath(new URL('../privado', import.meta.url))
 const NOMBRES: Record<Zona, string> = {
-  pecho: 'Pecho', espalda: 'Espalda', hombros: 'Hombros', biceps: 'Bíceps', triceps: 'Tríceps', antebrazo: 'Antebrazo', trapecio: 'Trapecio',
+  pecho: 'Pecho', espalda: 'Espalda', hombros: 'Hombros', biceps: 'Bíceps', triceps: 'Tríceps', antebrazo: 'Antebrazo', trapecio: 'Trapecio', piernas: 'Piernas',
 }
 const TIPOS: Record<RecordPersonal['tipo'], string> = { peso: 'más peso', reps: 'más reps', '1rm': '1RM estimado' }
 
@@ -39,7 +39,7 @@ export function armarResumen(estado: Estado, historial: Historial, ensayo = fals
     const z = estado.zonas[zona]
     const listos = z.ejercicios.filter((e) => e.mejora !== null).length
     return [NOMBRES[zona], `nivel ${z.nivelVisible}`, `ganado ${z.nivelGanado}`, porcentaje(z.mejora),
-      `${listos} de ${z.ejercicios.length} ejercicios con base${z.repsAltas ? ` (solo series de más de ${REGLAS.repsMaximas1RM} reps)` : ''}`]
+      `${listos} de ${z.ejercicios.length} ejercicios con base${z.repsAltas ? ` (solo series de más de ${REGLAS.repsMaximas1RM} reps)` : ''}${z.diasActivos === null ? '' : `, ${z.diasActivos} días de cardio o deporte`}`]
   })
   return [
     ...(ensayo ? ['ENSAYO: no son tus datos oficiales.', ''] : []),

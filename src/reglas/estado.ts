@@ -42,7 +42,7 @@ export function calcularEstado({ marcas, historial, tabla, habitos = [] }: Datos
   const avances = [{ dias: diasEstaSemana, meta: reglas.metaDias }, ...(enCurso?.habitos ?? [])].map((x) => Math.min(x.dias, x.meta) / x.meta)
   const avance = avances.reduce((a, b) => a + b, 0) / avances.length
   const sesiones = agruparSesiones(seriesDe(historial), reglas)
-  const musculo = calcularMusculo(sesiones, tabla, reglas)
+  const musculo = calcularMusculo(sesiones, tabla, marcas, reglas)
   return {
     ...progreso,
     hoy,

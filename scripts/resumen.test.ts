@@ -12,9 +12,9 @@ const estado = calcularEstado(
   { marcas: [], historial, tabla: { 'Press de prueba': { zona: 'pecho' } } }, new Date('2027-01-07T18:00:00Z'),
 )
 
-test('el resumen trae las 7 zonas y los récords con antes y después', () => {
+test('el resumen trae las 8 zonas y los récords con antes y después', () => {
   const texto = armarResumen(estado, historial)
-  for (const zona of ['Pecho', 'Espalda', 'Hombros', 'Bíceps', 'Tríceps', 'Antebrazo', 'Trapecio']) expect(texto).toContain(zona)
+  for (const zona of ['Pecho', 'Espalda', 'Hombros', 'Bíceps', 'Tríceps', 'Antebrazo', 'Trapecio', 'Piernas']) expect(texto).toContain(zona)
   expect(texto).toContain('2 días de entrenamiento, 2 series que cuentan y 1 de calentamiento')
   expect(texto).toMatch(/2027-01-06\s+Press de prueba\s+más peso\s+60 kg -> 65 kg/)
   expect(texto).not.toContain('ENSAYO')

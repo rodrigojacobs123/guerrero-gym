@@ -4,7 +4,7 @@ import { serie } from './ayudas-pruebas.ts'
 import { REGLAS } from './config.ts'
 import { calcularEstado, compararEstados } from './estado.ts'
 import { sumarDias } from './fechas.ts'
-import type { Marca, Serie, TablaZonas } from './tipos.ts'
+import type { Actividad, Marca, Serie, TablaZonas } from './tipos.ts'
 
 const tabla: TablaZonas = { A: { zona: 'pecho' }, Pierna: { zona: null } }
 const lunes = (semana: number) => sumarDias(REGLAS.inicio, (semana - 1) * 7)
@@ -82,4 +82,20 @@ test('compararEstados avisa si subió de forma', () => {
 test('un ejercicio desconocido se reporta; uno de pierna con zona null no', () => {
   const conNuevo = historial(serie('2026-12-29', 10, 5, { ejercicio: 'Nuevo' }), serie('2026-12-29', 90, 5, { ejercicio: 'Pierna' }))
   expect(calcularEstado({ marcas: [], historial: conNuevo, tabla }, lunesTras(1)).ejerciciosSinZona).toEqual(['Nuevo'])
+})
+
+const conActividad = (marcas: Marca[], actividades: Actividad[]) => marcas.map((m) => ({ ...m, actividades }))
+const piernasCon = (marcas: Marca[], semanas: number) =>
+  calcularEstado({ marcas, historial: HISTORIAL_VACIO, tabla }, lunesTras(semanas)).zonas.piernas
+
+test('la deuda por semanas incumplidas también baja las piernas', () => {
+  expect(piernasCon(conActividad(anio('CCCC'), ['cardio']), 4)).toMatchObject({ nivelGanado: 2, nivelVisible: 2 })
+  expect(piernasCon(conActividad(anio('CCCCI'), ['cardio']), 5)).toMatchObject({ nivelGanado: 2, nivelVisible: 1 })
+})
+
+test('corregir cardio a gym resta el día', () => {
+  const marcas = conActividad(anio('CC'), ['cardio']).slice(0, 8)
+  const corregidas = marcas.map((m, i) => i === 7 ? { ...m, actividades: ['gym' as const] } : m)
+  expect(piernasCon(marcas, 2)).toMatchObject({ nivelGanado: 1, diasActivos: 8 })
+  expect(piernasCon(corregidas, 2)).toMatchObject({ nivelGanado: 0, diasActivos: 7 })
 })

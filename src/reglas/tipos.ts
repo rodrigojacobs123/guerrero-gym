@@ -59,10 +59,10 @@ export type RecordPersonal = {
   peso: number | null
 }
 
-export const ZONAS = ['pecho', 'espalda', 'hombros', 'biceps', 'triceps', 'antebrazo', 'trapecio'] as const
+export const ZONAS = ['pecho', 'espalda', 'hombros', 'biceps', 'triceps', 'antebrazo', 'trapecio', 'piernas'] as const
 export type Zona = (typeof ZONAS)[number]
 
-/** A qué zona cuenta cada ejercicio. zona null: pierna y abdomen, dan récords pero no músculo. */
+/** A qué zona cuenta cada ejercicio. zona null: abdomen u otra, da récords pero no músculo. */
 export type TablaZonas = Record<string, { zona: Zona | null; soloRecords?: boolean }>
 
 export type MusculoZona = {
@@ -75,4 +75,6 @@ export type MusculoZona = {
   ejercicios: { ejercicio: string; sesiones: number; mejora: number | null }[]
   /** El último día que se entrenó la zona, todo pasó de 15 reps: así su nivel no puede subir. */
   repsAltas: boolean
+  /** Solo en piernas: los días con cardio u otro deporte. null en las demás. */
+  diasActivos: number | null
 }

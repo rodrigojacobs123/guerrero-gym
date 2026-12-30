@@ -1,5 +1,5 @@
 import { REGLAS, type Reglas } from './config.ts'
-import { ZONAS, type Fecha, type MusculoZona, type Sesion, type TablaZonas, type Zona } from './tipos.ts'
+import { ZONAS, type Fecha, type Marca, type MusculoZona, type Sesion, type TablaZonas, type Zona } from './tipos.ts'
 
 const MARGEN = 1e-9
 type Medida = { fecha: Fecha; rm: number }
@@ -48,14 +48,26 @@ function musculoDeZona(sesiones: Sesion[], reglas: Reglas): MusculoZona {
       ejercicio, sesiones: medidas.length, mejora: mejoraHasta(medidas, ultima!, reglas),
     })),
     repsAltas: ultimoDia.some((s) => s.pesoMaximo !== null) && ultimoDia.every((s) => s.mejor1RM === null),
+    diasActivos: null,
   }
 }
 
-/** Nivel ganado de las 7 zonas. Espera las sesiones por fecha, como las da agruparSesiones. */
-export function calcularMusculo(sesiones: Sesion[], tabla: TablaZonas, reglas: Reglas = REGLAS): Record<Zona, MusculoZona> {
+/** Días distintos con cardio u otro deporte desde el inicio. El gym solo no cuenta. */
+export function diasDePiernas(marcas: Marca[], reglas: Reglas = REGLAS): number {
+  const activas = marcas.filter((m) => m.fecha >= reglas.inicio && m.actividades?.some((a) => a !== 'gym'))
+  return new Set(activas.map((m) => m.fecha)).size
+}
+
+/** Nivel ganado de las 8 zonas. Espera las sesiones por fecha, como las da agruparSesiones. */
+export function calcularMusculo(sesiones: Sesion[], tabla: TablaZonas, marcas: Marca[] = [], reglas: Reglas = REGLAS): Record<Zona, MusculoZona> {
   const deZona = (zona: Zona) => sesiones.filter(({ ejercicio }) => {
     const destino = Object.hasOwn(tabla, ejercicio) ? tabla[ejercicio] : undefined
     return destino?.zona === zona && !destino.soloRecords
   })
-  return Object.fromEntries(ZONAS.map((zona) => [zona, musculoDeZona(deZona(zona), reglas)])) as Record<Zona, MusculoZona>
+  const musculo = Object.fromEntries(ZONAS.map((zona) => [zona, musculoDeZona(deZona(zona), reglas)])) as Record<Zona, MusculoZona>
+  // Las piernas crecen por dos caminos y cuenta el que vaya más adelante.
+  const diasActivos = diasDePiernas(marcas, reglas)
+  const porDias = reglas.diasPorNivelPiernas.filter((minimo) => diasActivos >= minimo).length
+  musculo.piernas = { ...musculo.piernas, diasActivos, nivelGanado: Math.max(musculo.piernas.nivelGanado, porDias) }
+  return musculo
 }

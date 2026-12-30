@@ -4,7 +4,7 @@ export const FORMAS = ['Despertar', 'Chispa', 'Corriente', 'Forja', 'Tormenta', 
 
 export const NOMBRE_ZONA: Record<Zona, string> = {
   pecho: 'Pecho', espalda: 'Espalda', hombros: 'Hombros', biceps: 'Bíceps',
-  triceps: 'Tríceps', antebrazo: 'Antebrazo', trapecio: 'Trapecio',
+  triceps: 'Tríceps', antebrazo: 'Antebrazo', trapecio: 'Trapecio', piernas: 'Piernas',
 }
 
 export const NOMBRE_ACTIVIDAD: Record<Actividad, string> = { gym: 'Gym', cardio: 'Cardio', deporte: 'Otro deporte' }
