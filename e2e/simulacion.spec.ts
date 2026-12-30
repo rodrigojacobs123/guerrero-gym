@@ -29,6 +29,7 @@ const enTelefono = (page: Page) => page.evaluate(() => new Promise<string>((list
 }))
 
 test('recorre las 6 formas y al salir los datos y el repositorio siguen idénticos', async ({ page }) => {
+  test.slow() // Chromium dibuja sin tarjeta gráfica: con toda la suite a la vez roza el minuto.
   const github = await conGitHubFalso(page)
   github.poner('README.md', 'hola')
   const errores = await abrirApp(page, { ahora: enMexico('2027-01-06'), datos: DATOS, formas: TODAS })
