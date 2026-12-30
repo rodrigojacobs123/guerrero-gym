@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 
 from arte import piernas
 from arte.componer import limpiar
-from arte.piernas import dorar, vestir
+from arte.piernas import ajustar, dorar, filo_dorado, vestir
 from arte.prueba import crear_prueba
 
 REGION = [[300, 760], [724, 760], [724, 1500], [300, 1500]]
@@ -105,3 +105,46 @@ def test_dorar_cambia_solo_el_filo_azul_de_la_zona():
     assert r[820, 420, 0] > r[820, 420, 2] + 80  # azul a dorado
     assert tuple(r[920, 470]) == (230, 170, 130, 255)  # la piel no
     assert tuple(r[700, 420]) == (40, 90, 230, 255)  # fuera de la zona no
+
+
+PIEZA = {
+    "contorno": [[400, 1000], [600, 1000], [600, 1200], [400, 1200]],
+    "origen": [[1000, 400, 600], [1200, 400, 600]],
+    "destino": [[1100, 450, 550], [1200, 450, 550]],
+}
+
+
+def test_ajustar_encoge_solo_la_pieza_y_la_deja_en_su_lugar():
+    imagen = Image.new("RGBA", (1024, 1536), (0, 0, 200, 255))
+    ImageDraw.Draw(imagen).rectangle((400, 1000, 600, 1099), fill=(200, 0, 0, 255))  # mitad de arriba
+    ImageDraw.Draw(imagen).rectangle((400, 1100, 600, 1200), fill=(0, 200, 0, 255))
+    r = datos(ajustar(imagen, PIEZA))
+    assert tuple(r[1120, 500]) == (200, 0, 0, 255)
+    assert tuple(r[1180, 500]) == (0, 200, 0, 255)
+    assert r[1050, 500, 3] == 0  # arriba queda libre
+    assert r[1150, 430, 3] == 0 and r[1150, 570, 3] == 0  # a los lados también
+    assert r[1300, 500, 3] == 0  # lo que no es de la pieza no se copia
+
+
+def test_la_pieza_va_encima_de_las_piernas(forma):
+    marcas = json.loads((forma / "piernas.json").read_text())
+    antes = armar(forma)
+    (forma / "piernas.json").write_text(json.dumps({**marcas, "piezas": [{
+        "contorno": [[420, 700], [600, 700], [600, 740], [420, 740]],
+        "origen": [[700, 420, 600], [740, 420, 600]],
+        "destino": [[1200, 420, 600], [1240, 420, 600]],
+    }]}))
+    despues = armar(forma)
+    for n in VARIANTES:
+        assert not np.array_equal(antes[n][1205:1235, 440:580], despues[n][1205:1235, 440:580]), n
+        assert np.array_equal(antes[n][:1190], despues[n][:1190]), n
+
+
+def test_el_filo_dorado_va_solo_en_la_orilla_derecha():
+    imagen = Image.new("RGBA", (1024, 1536))
+    ImageDraw.Draw(imagen).rectangle((400, 900, 500, 1200), fill=(230, 170, 130, 255))
+    antes, r = datos(imagen).astype(int), datos(filo_dorado(imagen, [[[300, 1000], [600, 1000], [600, 1300], [300, 1300]]])).astype(int)
+    assert r[1100, 496, 2] < 90  # dorado: casi sin azul
+    assert np.array_equal(r[1100, 400:480], antes[1100, 400:480])  # ni el centro ni la izquierda
+    assert np.array_equal(r[950], antes[950])  # fuera de la zona no
+    assert np.array_equal(r[..., 3], antes[..., 3])
